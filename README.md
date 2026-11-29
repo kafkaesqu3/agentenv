@@ -173,6 +173,29 @@ executables do not cause upgrades to be skipped. Versions are resolved at run
 time rather than pinned here. Each installed executable is checked with
 `--version`; download, installation, and configuration failures return nonzero.
 
+### Daily updates on Windows
+
+After provisioning the agents you want, run this from the agentenv checkout in
+the PowerShell version you use for installation:
+
+```powershell
+.\update.ps1 -RegisterDaily                 # all three agents
+.\update.ps1 -RegisterDaily -Claude -Codex   # only Claude and Codex
+.\update.ps1 -Claude -Codex                  # run the same update now
+```
+
+Registration creates or replaces a Windows scheduled task for your account.
+It runs at 3:00 a.m. local time regardless of whether any agent was launched.
+Windows can catch up on a missed run when the machine is available and your
+account is signed in. Run registration again if the checkout moves.
+
+The updater requires a clean checkout with a configured upstream. It pulls
+with `--ff-only`, then refreshes the selected agent CLIs and reapplies the
+baseline even when Git is already current. Shared system packages and Docker
+images are outside the scheduled update. To run it on demand, inspect its last
+result, or disable it, look for **agentenv Daily Update (your username)** in
+Task Scheduler.
+
 **Configuration files are replaced with this bare baseline.** Changed files are
 backed up alongside the original as `.bak.<timestamp>.<unique-id>`; identical files
 are untouched. This deliberately does not import old plugins, hooks, MCP entries,
