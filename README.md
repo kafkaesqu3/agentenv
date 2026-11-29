@@ -173,10 +173,10 @@ executables do not cause upgrades to be skipped. Versions are resolved at run
 time rather than pinned here. Each installed executable is checked with
 `--version`; download, installation, and configuration failures return nonzero.
 
-### Daily updates on Windows
+### Daily updates
 
-After provisioning the agents you want, run this from the agentenv checkout in
-the PowerShell version you use for installation:
+After provisioning the agents you want, register the daily update from your
+agentenv checkout. On Windows, use the PowerShell version you installed with:
 
 ```powershell
 .\update.ps1 -RegisterDaily                 # all three agents
@@ -184,17 +184,26 @@ the PowerShell version you use for installation:
 .\update.ps1 -Claude -Codex                  # run the same update now
 ```
 
-Registration creates or replaces a Windows scheduled task for your account.
-It runs at 3:00 a.m. local time regardless of whether any agent was launched.
-Windows can catch up on a missed run when the machine is available and your
-account is signed in. Run registration again if the checkout moves.
+On macOS or Linux, use a shell where Git, Node.js, and npm are available on
+`PATH`. Registration uses your user crontab and requires cron to be enabled:
+
+```bash
+./update.sh --register-daily                  # all three agents
+./update.sh --register-daily --claude --codex  # only Claude and Codex
+./update.sh --claude --codex                   # run the same update now
+```
+
+Both schedules run at 3:00 a.m. local time regardless of agent usage. Windows
+can catch up on a missed run when the machine is available and your account is
+signed in. Cron runs while the host is available at the scheduled time. Register
+again if the checkout moves or the agent selection changes.
 
 The updater requires a clean checkout with a configured upstream. It pulls
 with `--ff-only`, then refreshes the selected agent CLIs and reapplies the
 baseline even when Git is already current. Shared system packages and Docker
-images are outside the scheduled update. To run it on demand, inspect its last
-result, or disable it, look for **agentenv Daily Update (your username)** in
-Task Scheduler.
+images are outside the scheduled update. On Windows, manage **agentenv Daily
+Update (your username)** in Task Scheduler. On macOS or Linux, use `crontab -e`
+to remove the line ending with `# agentenv daily update`.
 
 **Configuration files are replaced with this bare baseline.** Changed files are
 backed up alongside the original as `.bak.<timestamp>.<unique-id>`; identical files
