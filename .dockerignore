@@ -6,12 +6,15 @@
 !lib/
 !lib/*.mjs
 !lib/install.sh
+!lib/statusline/
+!lib/statusline/*.mjs
+!lib/statusline/*.tsx
+!lib/statusline/package.json
 !tools/
 !tools/install.sh
 !claude/
 !claude/install.sh
 !claude/settings.json
-!claude/statusline.mjs
 !codex/
 !codex/install.sh
 !codex/config.toml

@@ -1,8 +1,9 @@
 # agentenv
 
 Bare agent installation and environment configuration for a shared golden image.
-Includes Claude Code, Codex, and OpenCode. No skills, MCP servers, hooks, plugins,
-model selections, provider endpoints, or task-specific workflows are installed.
+Includes Claude Code, Codex, and OpenCode with a local OpenCode status display
+extension. No skills, MCP servers, hooks, model selections, provider endpoints,
+or task-specific workflows are installed.
 
 Shared completion instructions in `instructions/AGENTS.md` tell agents to commit
 verified task changes automatically when working inside a Git repository, leave
@@ -25,9 +26,10 @@ and runs as `agent` (UID/GID 1000) with passwordless sudo. Its home is
 ```bash
 docker build -t agentenv-base .
 docker run --rm -it agentenv-base
-docker run --rm -it -v "$PWD:/workspace" agentenv-base codex
-docker run --rm -it -v "$PWD:/workspace" agentenv-base claude
-docker run --rm -it -v "$PWD:/workspace" agentenv-base opencode
+project="/workspace/$(basename "$PWD")"
+docker run --rm -it -v "$PWD:$project" -w "$project" agentenv-base codex
+docker run --rm -it -v "$PWD:$project" -w "$project" agentenv-base claude
+docker run --rm -it -v "$PWD:$project" -w "$project" agentenv-base opencode
 docker run --rm agentenv-base bash /opt/agentenv/doctor.sh
 docker run --rm --user root agentenv-base bash -c 'id'
 bash tests/container-smoke.sh agentenv-base
@@ -51,7 +53,8 @@ prompts. Claude uses bare mode, which uses API-key authentication for Anthropic.
 Codex disables its internal sandbox, hooks, plugins, and configured developer
 and project instructions.
 
-Mount workspaces explicitly. Startup preserves mount ownership; on Linux the
+Mount workspaces explicitly. A named mount directory preserves the checkout
+name for status displays. Startup preserves mount ownership; on Linux the
 mounted files must be accessible to UID/GID 1000, or you can explicitly run as
 root. Root execution keeps the image's `/home/agent` environment. No credentials
 are included. Authenticate at runtime and persist selected configuration/state
@@ -303,15 +306,29 @@ variables must also be present when launching the corresponding agent.
 | Telemetry/error/feedback | Native opt-out environment settings; feedback command disabled | Analytics and feedback disabled; all OTel exporters disabled | OTLP endpoint/headers removed by environment setup; sharing disabled |
 | Terminal history | Classic renderer; alternate screen disabled | `alternate_screen = "never"` | Default TUI has no verified no-alternate-screen setting |
 | Local history | 3,650-day transcript retention | Save all history; explicit local log directory | Native local sessions and logs retained, subject to upstream log trimming |
-| Status | Model, reasoning/thinking, context, cost, input/output tokens, quota/reset, spend, cache warmth/expiry, duration, diff counts, branch, version | Existing agent-shell footer: model/reasoning, context, 5h/weekly limits, branch, token totals, thread ID | Native sidebar, visible reasoning, tokens/sec; native Mini footer enabled when that renderer is used |
+| Status | Colored two-line display with model, project/folder, branch, a context progress bar, estimated session cost and duration | Native footer prioritizing model/effort, context used, input/output/total tokens, project and branch | Local status extension in the default session TUI with hostname, project, branch, provider, model, effort, context used/left and native session cost |
 
-The Claude status renderer reads native JSON from stdin, plus a bounded local Git
-branch lookup. It makes no quota API calls and reads no credentials or transcripts.
-Missing values display as `n/a` or are omitted; subscription quota fields appear
-only when supplied by Claude. Cost is the CLI's reported estimate, not a billing
-statement. Codex has no verified monetary-cost footer item in the baseline used
-here. OpenCode's built-in displays determine which cost/context/token details are
-available; no custom status plugin is installed.
+The hostname is where the CLI runs, including the container or VM when applicable.
+Claude derives the project from the main Git checkout and the branch from the active
+worktree. It uses the launch folder or current folder outside Git. Codex uses its
+native project root and working-directory fields. OpenCode uses the session's
+configured project name, canonical checkout name, or folder name.
+
+Claude uses its stdin payload, known provider routing flags, and one bounded local
+Git lookup. Set `AGENTENV_CLAUDE_PROVIDER` before launching to label custom routing.
+Claude prefers its reported remaining context and falls back to input and cache
+usage when needed. The bar is green below 50%, yellow at 50–79%, and red at
+80% or higher. The display also uses Claude's cost, duration, and cache data.
+Set `NO_COLOR=1` for plain output. Codex's native thread cost is
+available when its Enterprise backend supplies it. OpenCode uses its own session
+cost, based on endpoint reporting or catalog pricing, and derives remaining context
+from the last assistant usage and the model's capacity. Subscription allowances
+and gateway quota remain separate from estimated dollar cost.
+
+The OpenCode extension is copied locally during configuration and uses the CLI's
+bundled TUI runtime. OpenCode Mini keeps its native footer. Launch `opencode mini`
+to see its built-in model, effort, provider, usage, and cost fields as space allows.
+[Status display acceptance commands](docs/statusline-validation.md)
 
 Attribution instructions in Codex and OpenCode are behavioral requests, not Git
 enforcement. There is no attribution-blocking hook. Upstream/organization/project
@@ -359,10 +376,10 @@ have not been exercised.
 install.sh / install.ps1
 doctor.sh / doctor.ps1
 tools/       platform package installers
-claude/      installers, settings.json, statusline.mjs
+claude/      installers, settings.json
 codex/       installers, config.toml
 opencode/    installers, opencode.json, cli.json, attribution.md, env.sh/ps1
-lib/         shared installation and file-deployment mechanics
+lib/         shared installation and file-deployment mechanics, status display sources
 tests/       offline verification
 docs/        design, plan, and deviations
 ```

@@ -25,6 +25,13 @@ try {
     & (Join-Path $repo 'install.ps1') -All -ConfigOnly
     $settings = Get-Content -Raw -LiteralPath (Join-Path $env:CLAUDE_CONFIG_DIR 'settings.json') | ConvertFrom-Json
     if ($settings.attribution.commit -ne '') { throw 'Claude attribution mismatch' }
+    $status = '{}' | & node (Join-Path $env:CLAUDE_CONFIG_DIR 'statusline.mjs')
+    if ($LASTEXITCODE -ne 0 -or $status -notcontains 'ctx n/a') { throw 'Claude status renderer failed' }
+    $ui = Get-Content -Raw -LiteralPath (Join-Path $env:OPENCODE_CONFIG_DIR 'cli.json') | ConvertFrom-Json
+    $plugin = [uri] $ui.plugins[0]
+    if (-not $plugin.IsFile -or -not (Test-Path -LiteralPath (Join-Path $plugin.LocalPath 'statusline.tsx'))) {
+        throw 'OpenCode status extension missing'
+    }
     if (-not (Test-Path -LiteralPath (Join-Path $env:CODEX_HOME 'config.toml'))) { throw 'Codex config missing' }
     $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'https://example.invalid'
     . $profileFile

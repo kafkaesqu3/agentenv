@@ -1,0 +1,6 @@
+{
+  "name": "agentenv-statusline",
+  "private": true,
+  "type": "module",
+  "exports": { "./tui": "./statusline.tsx" }
+}

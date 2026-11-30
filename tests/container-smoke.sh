@@ -14,6 +14,10 @@ docker run --rm "$image" bash -ec '
     cmp /opt/agentenv/instructions/AGENTS.md "$file"
   done
   test "$(cat "$HOME/.claude/CLAUDE.md")" = "@AGENTS.md"
+  printf "%s\n" "{}" | node "$HOME/.claude/statusline.mjs" | grep -Fq "ctx n/a"
+  test -s "$HOME/.config/opencode/statusline-plugin/package.json"
+  test -s "$HOME/.config/opencode/statusline-plugin/statusline.tsx"
+  test -s "$HOME/.config/opencode/statusline-plugin/statusline-format.mjs"
   claude --version
   codex --version
   claude-yolo --help >/dev/null

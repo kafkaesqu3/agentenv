@@ -12,7 +12,11 @@ persistence = "save-all"
 
 [tui]
 alternate_screen = "never"
-status_line = ["model-with-reasoning", "context-remaining", "context-used", "five-hour-limit", "weekly-limit", "git-branch", "used-tokens", "total-input-tokens", "total-output-tokens", "thread-id"]
+status_line = [
+  "model-with-reasoning", "context-used", "total-input-tokens", "total-output-tokens",
+  "used-tokens", "project-name", "git-branch", "hostname", "context-remaining",
+  "estimated-thread-cost", "current-dir", "five-hour-limit", "weekly-limit", "thread-id",
+]
 
 [otel]
 log_user_prompt = false

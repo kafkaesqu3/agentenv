@@ -158,6 +158,11 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(config["share"], "disabled")
         self.assertNotIn("plugin", config)
         ui = json.loads((folder / "cli.json").read_text())
+        plugin = folder / "statusline-plugin"
+        self.assertEqual(ui["plugins"], [plugin.as_uri()])
+        self.assertEqual(json.loads((plugin / "package.json").read_text())["exports"]["./tui"], "./statusline.tsx")
+        self.assertTrue((plugin / "statusline.tsx").is_file())
+        self.assertTrue((plugin / "statusline-format.mjs").is_file())
         self.assertEqual(ui["mini"]["footer"], "show")
         self.assertTrue(ui["session"]["tps"])
         self.assertTrue((folder / "env.sh").exists())

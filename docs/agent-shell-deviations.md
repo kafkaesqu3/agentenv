@@ -18,10 +18,10 @@ minimal foundation, not a migration of an existing agent-shell installation.
 | Claude privacy | Telemetry/error/survey opt-outs | Retains those, adds feedback-command opt-out, drafted feedback off, OTel off | Cover feedback submission as well as surveys |
 | Claude retention | 365 days | 3,650 days | Requested log retention; zero is not a valid unlimited-retention setting |
 | Codex history | `persistence = "none"` | `save-all` and explicit `log_dir` | Keep local history and enable the local TUI text log |
-| Codex footer/privacy | Native footer list, analytics/feedback off, OTel exporters none | Retained | Already fits the requested environment |
+| Codex footer/privacy | Native footer list, analytics/feedback off, OTel exporters none | Native footer prioritizes model/effort, context used and token counts, followed by project, branch and hostname | Common status fields without a custom Codex renderer |
 | Codex task policy | Reasoning high, verbosity medium, pragmatic personality, live web, workspace sandbox, restricted network, feature overrides | Omitted | Golden image must be usable beyond software-development workflows |
 | Attribution | Claude native settings plus attribution-blocking hook; global instructions | Claude native settings retained; one focused instruction for Codex/OpenCode | User asked for no attribution and no hooks; instruction-only enforcement is weaker than a Git hook |
-| OpenCode config | Local provider addresses, fixed models, specialist agents, plugins | Sharing disabled; attribution-only instruction; native v2 `cli.json` UI preferences | No machine-specific endpoints, agents, models, or extensions in the baseline |
+| OpenCode config | Local provider addresses, fixed models, specialist agents, plugins | Sharing disabled; attribution-only instruction; native v2 `cli.json` preferences and local status extension | Status extension applies to all sessions in the default TUI |
 | OpenCode telemetry | No comparable bare baseline | Generated environment removes OTLP export endpoint and headers | Verified v2 release behavior; do not invent a telemetry config key |
 | Shell setup | Native PATH, fnm, launcher symlink, yolo aliases, `.env` seed | Native PATH and per-agent env files, managed profile blocks; no aliases or launcher | Environment setup only; preserves native CLI command names |
 | Installed extras | Instructions library, prompts, skills, MCPs, plugins, hooks, voice/autoharness, optional tools | None imported | Explicitly excluded from this stage |
@@ -37,8 +37,9 @@ minimal foundation, not a migration of an existing agent-shell installation.
   25 MiB); this baseline does not provide indefinite diagnostic-log archival.
 - Codex and OpenCode have no verified native no-attribution key in the current
   schemas. Focused instructions express the preference but cannot guarantee it.
-- Codex's retained footer provides token and quota data, not a verified dollar
-  cost item. OpenCode's built-in UI exposes the metrics available to it.
+- Codex displays estimated thread dollars when its Enterprise backend supplies
+  cost data. OpenCode Mini uses its built-in layout and has no hostname or branch
+  field.
 - Environment setup affects newly started processes. Existing OpenCode service
   processes and independently configured remote servers need their own restart
   and environment review. Provider-side account data controls are separate from
