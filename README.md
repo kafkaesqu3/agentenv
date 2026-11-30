@@ -2,8 +2,28 @@
 
 Bare agent installation and environment configuration for a shared golden image.
 Includes Claude Code, Codex, and OpenCode with a local OpenCode status display
-extension. No skills, MCP servers, hooks, model selections, provider endpoints,
-or task-specific workflows are installed.
+extension and a small set of plugins (below). No MCP servers, hooks, model
+selections, provider endpoints, or task-specific workflows are installed.
+
+## Plugins
+
+| Plugin | Claude Code | Codex | OpenCode |
+|---|---|---|---|
+| superpowers (`obra/superpowers`) | yes | yes | yes |
+| frontend-design, code-review, code-simplifier (`anthropics/claude-plugins-official`) | yes | no | no |
+
+Plugin systems differ per agent. Claude Code and Codex use marketplaces
+(`claude plugin install`, `codex plugin add`); OpenCode lists plugin packages
+in `opencode.json`. Superpowers publishes native packages for all three. The
+other three are Claude-format (a skill, a slash command, a subagent), so they
+are Claude-only.
+
+Each agent's baseline config declares its plugins, so `--config-only` keeps them
+enabled. A full install (`install.sh`, Docker build) also fetches them, which
+keeps launch offline and fast. A `--config-only` run on a volume that never
+received the fetch declares plugins without downloading them; rerun a full
+install to fetch. OpenCode keeps its plugin in `~/.cache/opencode`, which the
+Docker build preserves.
 
 Shared completion instructions in `instructions/AGENTS.md` tell agents to commit
 verified task changes automatically when working inside a Git repository, leave

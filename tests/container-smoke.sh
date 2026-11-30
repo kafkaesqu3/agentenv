@@ -18,6 +18,10 @@ docker run --rm "$image" bash -ec '
   test -s "$HOME/.config/opencode/statusline-plugin/package.json"
   test -s "$HOME/.config/opencode/statusline-plugin/statusline.tsx"
   test -s "$HOME/.config/opencode/statusline-plugin/statusline-format.mjs"
+  claude plugin list | grep -Fq superpowers
+  claude plugin list | grep -Fq code-simplifier
+  codex plugin list | grep -F superpowers@superpowers-dev | grep -Fq "installed, enabled"
+  test -d "$HOME/.cache/opencode/npm"
   claude --version
   codex --version
   claude-yolo --help >/dev/null

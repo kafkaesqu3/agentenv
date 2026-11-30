@@ -20,7 +20,8 @@ WORKDIR /workspace
 RUN node /opt/agentenv/lib/tools-env.mjs \
     && npm_config_allow_scripts=@opencode/cli bash /opt/agentenv/install.sh --skip-tools \
     && /opt/agentenv/docker/entrypoint.sh bash /opt/agentenv/doctor.sh \
-    && rm -rf /home/agent/.npm/_cacache /home/agent/.cache /home/agent/.codex/tmp
+    && rm -rf /home/agent/.npm/_cacache /home/agent/.codex/tmp \
+    && find /home/agent/.cache -mindepth 1 -maxdepth 1 ! -name opencode -exec rm -rf {} +
 
 ENTRYPOINT ["/opt/agentenv/docker/entrypoint.sh"]
 CMD ["bash"]
