@@ -15,6 +15,9 @@ RUN chmod 0755 /opt/agentenv/docker/entrypoint.sh \
 ENV HOME=/home/agent \
     NPM_CONFIG_PREFIX=/home/agent/.local \
     PATH=/home/agent/.local/bin:${PATH}
+ARG AGENTENV_CLAUDE_HAIKU_MODEL= \
+    AGENTENV_CLAUDE_SONNET_MODEL= \
+    AGENTENV_CLAUDE_OPUS_MODEL=
 USER agent
 WORKDIR /workspace
 RUN node /opt/agentenv/lib/tools-env.mjs \

@@ -2,8 +2,9 @@
 
 Bare agent installation and environment configuration for a shared golden image.
 Includes Claude Code, Codex, and OpenCode with a local OpenCode status display
-extension and a small set of plugins (below). No MCP servers, hooks, model
-selections, provider endpoints, or task-specific workflows are installed.
+extension and a small set of plugins (below). No MCP servers, hooks, provider
+endpoints, or task-specific workflows are installed. Claude's model tiers are
+mapped explicitly (see [Claude model tiers](#claude-model-tiers)).
 
 ## Plugins
 
@@ -317,6 +318,23 @@ References: [Homebrew Node 24](https://formulae.brew.sh/formula/node@24),
 OpenCode's `OPENCODE_CONFIG` can select its main JSON file; the UI configuration
 and environment assets still live in the directory above. Custom directory
 variables must also be present when launching the corresponding agent.
+
+## Claude model tiers
+
+Claude Code resolves its `haiku`, `sonnet`, and `opus` aliases (used by `/model`,
+`--model`, and subagents that declare `model: haiku|sonnet|opus`) through the
+`ANTHROPIC_DEFAULT_{HAIKU,SONNET,OPUS}_MODEL` entries in `claude/settings.json`'s
+`env` block. Edit that block to change the baseline for every install, or override
+one tier when applying configuration:
+
+```bash
+AGENTENV_CLAUDE_OPUS_MODEL=claude-opus-5 ./install.sh --claude --config-only
+docker build --build-arg AGENTENV_CLAUDE_SONNET_MODEL=claude-sonnet-5 -t agentenv-base .
+```
+
+Unset or empty overrides keep the baseline. Settings `env` entries take
+precedence over the launching shell, so rerun `--config-only` to switch an
+existing configuration volume.
 
 ## Environment and status display
 

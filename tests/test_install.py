@@ -162,6 +162,20 @@ class InstallTests(unittest.TestCase):
                                 text=True, capture_output=True, env=self.env)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_claude_model_tiers_default_and_override(self):
+        settings = self.home / "claude" / "settings.json"
+        self.run_install("--config-only", script="claude/install.sh")
+        tiers = {k: v for k, v in json.loads(settings.read_text())["env"].items()
+                 if k.startswith("ANTHROPIC_DEFAULT_")}
+        self.assertEqual(tiers, {"ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-5-5",
+                                 "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
+                                 "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-5"})
+        self.env.update(AGENTENV_CLAUDE_OPUS_MODEL="claude-opus-5", AGENTENV_CLAUDE_HAIKU_MODEL="")
+        self.run_install("--config-only", script="claude/install.sh")
+        env = json.loads(settings.read_text())["env"]
+        self.assertEqual(env["ANTHROPIC_DEFAULT_OPUS_MODEL"], "claude-opus-5")
+        self.assertEqual(env["ANTHROPIC_DEFAULT_HAIKU_MODEL"], "claude-haiku-5-5")
+
     def test_failed_download_does_not_apply_config(self):
         self.env["FAIL_NPM"] = "1"
         self.run_install("--codex", ok=False)
