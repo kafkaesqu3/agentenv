@@ -29,5 +29,6 @@
 !docker/entrypoint.sh
 !docker/claude-yolo
 !docker/codex-yolo
+!docker/cc-switch
 !docker/link-skills.sh
 !docker/sbx-auth.py

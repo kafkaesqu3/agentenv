@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Reassign Claude Code's haiku/sonnet/opus tiers in settings.json (env block).
+# Interactive with no arguments; scriptable as: cc-switch opus=claude-opus-5 haiku=default
+set -euo pipefail
+
+settings="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+tiers=(haiku sonnet opus)
+# Offline list; override with CC_SWITCH_MODELS="id id ..." when new models ship.
+read -r -a models <<< "${CC_SWITCH_MODELS:-claude-fable-5-2 claude-opus-5-5 claude-opus-5 claude-opus-4-8 claude-sonnet-5-5 claude-sonnet-5 claude-sonnet-4-6 claude-haiku-5-5 claude-haiku-4-5}"
+
+usage() {
+  cat <<EOF
+Usage: cc-switch                    interactive menu
+       cc-switch --show             print current tier mappings
+       cc-switch TIER=MODEL ...     set tiers (haiku, sonnet, opus); MODEL "default" unsets
+Edits: $settings
+Restart running Claude sessions to apply changes.
+EOF
+}
+
+command -v node >/dev/null || { echo 'cc-switch: node is required' >&2; exit 1; }
+
+# Prints "haiku=<id>" lines (empty id = unset), or applies TIER=MODEL arguments.
+settings_tool() {
+  node - "$settings" "$@" <<'JS'
+const fs = require('fs'), path = require('path');
+const [file, ...changes] = process.argv.slice(2);
+const key = tier => `ANTHROPIC_DEFAULT_${tier.toUpperCase()}_MODEL`;
+let config = {};
+let stat;
+try { stat = fs.lstatSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+if (stat?.isSymbolicLink()) { console.error(`cc-switch: refusing to edit symlink ${file}`); process.exit(1); }
+if (stat) config = JSON.parse(fs.readFileSync(file, 'utf8'));
+if (!changes.length) {
+  for (const tier of ['haiku', 'sonnet', 'opus']) console.log(`${tier}=${config.env?.[key(tier)] ?? ''}`);
+  process.exit(0);
+}
+config.env = config.env && typeof config.env === 'object' ? config.env : {};
+for (const change of changes) {
+  const [tier, model] = change.split(/=(.*)/s);
+  if (model === 'default') delete config.env[key(tier)];
+  else config.env[key(tier)] = model;
+}
+fs.mkdirSync(path.dirname(file), { recursive: true });
+const temp = `${file}.tmp.${process.pid}`;
+fs.writeFileSync(temp, JSON.stringify(config, null, 2) + '\n', { mode: stat ? stat.mode & 0o777 : 0o600 });
+fs.renameSync(temp, file);
+JS
+}
+
+valid_change() {
+  local tier=${1%%=*} model=${1#*=}
+  [[ "$1" == *=* ]] || { echo "cc-switch: expected TIER=MODEL, got '$1'" >&2; return 1; }
+  [[ " ${tiers[*]} " == *" $tier "* ]] || { echo "cc-switch: unknown tier '$tier' (haiku, sonnet, opus)" >&2; return 1; }
+  # Model IDs, Bedrock/Vertex IDs and ARNs, and [1m]-style suffixes; no spaces or quotes.
+  local pattern='^[]A-Za-z0-9._:/@[-]+$'
+  [[ "$model" =~ $pattern ]] || { echo "cc-switch: invalid model '$model'" >&2; return 1; }
+}
+
+load_current() {
+  local line
+  declare -gA current=()
+  while IFS= read -r line; do current[${line%%=*}]=${line#*=}; done < <(settings_tool)
+}
+
+show() {
+  local tier
+  for tier in "${tiers[@]}"; do printf '%-7s %s\n' "$tier" "${current[$tier]:-(built-in default)}"; done
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  --show) load_current; show; exit 0 ;;
+esac
+if (($#)); then
+  for change in "$@"; do valid_change "$change"; done
+  settings_tool "$@"
+  load_current; show
+  echo 'Restart running Claude sessions to apply.'
+  exit 0
+fi
+
+# Interactive: stage changes, write once on save.
+load_current
+declare -A staged=()
+for tier in "${tiers[@]}"; do staged[$tier]=${current[$tier]}; done
+
+pick_model() {
+  local tier=$1 i choice model mark
+  echo
+  echo "Model for $tier:"
+  for i in "${!models[@]}"; do
+    mark=' '; [[ "${models[i]}" == "${staged[$tier]}" ]] && mark='*'
+    printf ' %s %2d) %s\n' "$mark" $((i + 1)) "${models[i]}"
+  done
+  echo '    c) custom model ID'
+  echo '    d) built-in default (remove override)'
+  echo '    b) back'
+  read -r -p 'Choice: ' choice || return 1
+  case "$choice" in
+    b|B|'') return 0 ;;
+    d|D) staged[$tier]='' ;;
+    c|C)
+      read -r -p 'Model ID: ' model || return 1
+      if valid_change "$tier=$model"; then staged[$tier]=$model; fi ;;
+    *)
+      if [[ "$choice" =~ ^[0-9]+$ ]] && ((choice >= 1 && choice <= ${#models[@]})); then
+        staged[$tier]=${models[choice - 1]}
+      else
+        echo "Invalid choice: $choice" >&2
+      fi ;;
+  esac
+}
+
+while true; do
+  echo
+  echo "Claude model tiers ($settings)"
+  for i in "${!tiers[@]}"; do
+    tier=${tiers[i]} note=''
+    [[ "${staged[$tier]}" != "${current[$tier]}" ]] && note='  (changed)'
+    printf '  %d) %-7s %s%s\n' $((i + 1)) "$tier" "${staged[$tier]:-(built-in default)}" "$note"
+  done
+  echo '  s) save and quit    q) quit without saving'
+  read -r -p 'Choice: ' choice || { echo; exit 1; }
+  case "$choice" in
+    1|2|3) pick_model "${tiers[choice - 1]}" || { echo; exit 1; } ;;
+    s|S)
+      changes=()
+      for tier in "${tiers[@]}"; do
+        [[ "${staged[$tier]}" == "${current[$tier]}" ]] && continue
+        changes+=("$tier=${staged[$tier]:-default}")
+      done
+      if ((${#changes[@]})); then
+        settings_tool "${changes[@]}"
+        echo "Saved. Restart running Claude sessions to apply."
+      else
+        echo 'No changes.'
+      fi
+      exit 0 ;;
+    q|Q) echo 'No changes saved.'; exit 0 ;;
+    *) echo "Invalid choice: $choice" >&2 ;;
+  esac
+done

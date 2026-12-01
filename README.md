@@ -333,8 +333,24 @@ docker build --build-arg AGENTENV_CLAUDE_SONNET_MODEL=claude-sonnet-5 -t agenten
 ```
 
 Unset or empty overrides keep the baseline. Settings `env` entries take
-precedence over the launching shell, so rerun `--config-only` to switch an
-existing configuration volume.
+precedence over the launching shell.
+
+Inside a running container, `cc-switch` reassigns tiers in place without
+reapplying the rest of the configuration. It edits only those three `env`
+entries in `$CLAUDE_CONFIG_DIR/settings.json` (default `~/.claude`), keeping
+every other setting:
+
+```bash
+cc-switch                                   # interactive menu: pick a tier, then a model
+cc-switch --show                            # print current mappings
+cc-switch opus=claude-opus-5 haiku=default  # scripted; "default" removes the override
+```
+
+The menu offers a built-in list of model IDs plus a custom entry (Bedrock/Vertex
+IDs and `[1m]` suffixes are accepted); set `CC_SWITCH_MODELS="id id ..."` to
+replace the list. Changes are staged until you save, and they apply to
+Claude sessions started afterward. A later `--config-only` run restores the
+baseline mappings.
 
 ## Environment and status display
 

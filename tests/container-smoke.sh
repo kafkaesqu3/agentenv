@@ -26,6 +26,7 @@ docker run --rm "$image" bash -ec '
   codex --version
   claude-yolo --help >/dev/null
   codex-yolo --help >/dev/null
+  cc-switch --show | grep -Fq "opus    claude-opus-5-5"
   opencode --version
   bash /opt/agentenv/doctor.sh
   test -n "$(ls "$HOME/.local/state/agentenv/manifests/")"

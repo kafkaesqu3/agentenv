@@ -10,7 +10,8 @@ RUN apt-get update \
 
 COPY . /opt/agentenv/
 RUN chmod 0755 /opt/agentenv/docker/entrypoint.sh \
-    && install -m 0755 /opt/agentenv/docker/claude-yolo /opt/agentenv/docker/codex-yolo /usr/local/bin/
+    && install -m 0755 /opt/agentenv/docker/claude-yolo /opt/agentenv/docker/codex-yolo \
+       /opt/agentenv/docker/cc-switch /usr/local/bin/
 
 ENV HOME=/home/agent \
     NPM_CONFIG_PREFIX=/home/agent/.local \
