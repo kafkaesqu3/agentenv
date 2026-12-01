@@ -57,15 +57,21 @@ valid_change() {
   [[ "$model" =~ $pattern ]] || { echo "cc-switch: invalid model '$model'" >&2; return 1; }
 }
 
+# bash 3.2 (macOS) has no associative arrays; tier state is indexed by tier position.
+tier_index() {
+  local i
+  for i in 0 1 2; do [[ "${tiers[i]}" == "$1" ]] && { echo "$i"; return; }; done
+}
+current=('' '' '')
+
 load_current() {
   local line
-  declare -gA current=()
-  while IFS= read -r line; do current[${line%%=*}]=${line#*=}; done < <(settings_tool)
+  while IFS= read -r line; do current[$(tier_index "${line%%=*}")]=${line#*=}; done < <(settings_tool)
 }
 
 show() {
   local tier
-  for tier in "${tiers[@]}"; do printf '%-7s %s\n' "$tier" "${current[$tier]:-(built-in default)}"; done
+  for tier in "${tiers[@]}"; do printf '%-7s %s\n' "$tier" "${current[$(tier_index "$tier")]:-(built-in default)}"; done
 }
 
 case "${1:-}" in
@@ -82,15 +88,15 @@ fi
 
 # Interactive: stage changes, write once on save.
 load_current
-declare -A staged=()
-for tier in "${tiers[@]}"; do staged[$tier]=${current[$tier]}; done
+staged=("${current[@]}")
 
 pick_model() {
-  local tier=$1 i choice model mark
+  local tier=$1 i choice model mark t
+  t=$(tier_index "$tier")
   echo
   echo "Model for $tier:"
   for i in "${!models[@]}"; do
-    mark=' '; [[ "${models[i]}" == "${staged[$tier]}" ]] && mark='*'
+    mark=' '; [[ "${models[i]}" == "${staged[$t]}" ]] && mark='*'
     printf ' %s %2d) %s\n' "$mark" $((i + 1)) "${models[i]}"
   done
   echo '    c) custom model ID'
@@ -99,13 +105,13 @@ pick_model() {
   read -r -p 'Choice: ' choice || return 1
   case "$choice" in
     b|B|'') return 0 ;;
-    d|D) staged[$tier]='' ;;
+    d|D) staged[$t]='' ;;
     c|C)
       read -r -p 'Model ID: ' model || return 1
-      if valid_change "$tier=$model"; then staged[$tier]=$model; fi ;;
+      if valid_change "$tier=$model"; then staged[$t]=$model; fi ;;
     *)
       if [[ "$choice" =~ ^[0-9]+$ ]] && ((choice >= 1 && choice <= ${#models[@]})); then
-        staged[$tier]=${models[choice - 1]}
+        staged[$t]=${models[choice - 1]}
       else
         echo "Invalid choice: $choice" >&2
       fi ;;
@@ -116,9 +122,9 @@ while true; do
   echo
   echo "Claude model tiers ($settings)"
   for i in "${!tiers[@]}"; do
-    tier=${tiers[i]} note=''
-    [[ "${staged[$tier]}" != "${current[$tier]}" ]] && note='  (changed)'
-    printf '  %d) %-7s %s%s\n' $((i + 1)) "$tier" "${staged[$tier]:-(built-in default)}" "$note"
+    tier=${tiers[i]} t=$i note=''
+    [[ "${staged[$t]}" != "${current[$t]}" ]] && note='  (changed)'
+    printf '  %d) %-7s %s%s\n' $((i + 1)) "$tier" "${staged[$t]:-(built-in default)}" "$note"
   done
   echo '  s) save and quit    q) quit without saving'
   read -r -p 'Choice: ' choice || { echo; exit 1; }
@@ -126,9 +132,10 @@ while true; do
     1|2|3) pick_model "${tiers[choice - 1]}" || { echo; exit 1; } ;;
     s|S)
       changes=()
-      for tier in "${tiers[@]}"; do
-        [[ "${staged[$tier]}" == "${current[$tier]}" ]] && continue
-        changes+=("$tier=${staged[$tier]:-default}")
+      for t in 0 1 2; do
+        tier=${tiers[t]}
+        [[ "${staged[$t]}" == "${current[$t]}" ]] && continue
+        changes+=("$tier=${staged[$t]:-default}")
       done
       if ((${#changes[@]})); then
         settings_tool "${changes[@]}"
