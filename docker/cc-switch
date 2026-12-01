@@ -5,15 +5,22 @@ set -euo pipefail
 
 settings="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 tiers=(haiku sonnet opus)
-# Offline list; override with CC_SWITCH_MODELS="id id ..." when new models ship.
-read -r -a models <<< "${CC_SWITCH_MODELS:-claude-fable-5-2 claude-opus-5-5 claude-opus-5 claude-opus-4-8 claude-sonnet-5-5 claude-sonnet-5 claude-sonnet-4-6 claude-haiku-5-5 claude-haiku-4-5}"
+# Model lists come from the provider catalogs agentlaunch keeps in the guest (the same
+# models Claude's picker shows after `agentlaunch --profile NAME`). Without a catalog,
+# fall back to a built-in list; CC_SWITCH_MODELS="id id ..." overrides both.
+catalog="${XDG_CONFIG_HOME:-$HOME/.config}/agentlaunch/config.json"
+source_file="${XDG_STATE_HOME:-$HOME/.local/state}/agentenv/cc-switch-source"
+builtin_models='claude-fable-5-2 claude-opus-5-5 claude-opus-5 claude-opus-4-8 claude-sonnet-5-5 claude-sonnet-5 claude-sonnet-4-6 claude-haiku-5-5 claude-haiku-4-5'
 
 usage() {
   cat <<EOF
 Usage: cc-switch                    interactive menu
        cc-switch --show             print current tier mappings
+       cc-switch --providers        list model sources (agentlaunch providers)
+       cc-switch --list [SOURCE]    list the models of a source (default: remembered one)
        cc-switch TIER=MODEL ...     set tiers (haiku, sonnet, opus); MODEL "default" unsets
 Edits: $settings
+Model source: agentlaunch catalog $catalog (override: CC_SWITCH_SOURCE)
 Restart running Claude sessions to apply changes.
 EOF
 }
@@ -48,6 +55,52 @@ fs.renameSync(temp, file);
 JS
 }
 
+# "providers": "name<TAB>count" lines; "models NAME": ids, minus the OpenRouter-routed
+# models agentlaunch also hides for rdsec catalogs. Prints nothing if no catalog exists.
+catalog_tool() {
+  node - "$catalog" "$@" <<'JS'
+const fs = require('fs');
+const [file, cmd, name] = process.argv.slice(2);
+let providers;
+try { providers = JSON.parse(fs.readFileSync(file, 'utf8')).providers ?? {}; }
+catch (error) { if (error.code === 'ENOENT') process.exit(0); console.error(`cc-switch: cannot read ${file}: ${error.message}`); process.exit(1); }
+const bare = new Set(['minimax-m3', 'qwen3.8-27b', 'nemotron-3-ultra-550b', 'step-3.7-flash', 'ring-2.6-1t',
+  'mistral-medium-3.5', 'rone-auto', 'jev-1.13', 'muse-spark-open', 'mistral-large-4', 'nemotron-3.5-super-vl', 'step-5-preview']);
+const ids = key => {
+  const list = Array.isArray(providers[key]?.models) ? providers[key].models.filter(m => typeof m === 'string' && /^[\w./:@+\[\]-]+$/.test(m)) : [];
+  return /^rdsec(-ccug)?$/.test(key) ? list.filter(m => !m.endsWith('-openrouter') && !bare.has(m)) : list;
+};
+if (cmd === 'providers') for (const key of Object.keys(providers)) { const n = ids(key).length; if (n) console.log(`${key}\t${n}`); }
+else if (cmd === 'models') for (const m of ids(name)) console.log(m);
+JS
+}
+
+provider_names() { catalog_tool providers | cut -f1; }
+
+# Pick the model source: CC_SWITCH_SOURCE, else the last one chosen, else the first catalog.
+resolve_source() {
+  local wanted=${1:-${CC_SWITCH_SOURCE:-}} names
+  names=$(provider_names)
+  [[ -n "$names" ]] || { source_name=''; return 0; }
+  if [[ -z "$wanted" && -r "$source_file" ]]; then wanted=$(head -n1 "$source_file"); fi
+  if [[ -n "$wanted" ]] && printf '%s\n' "$names" | grep -Fxq -- "$wanted"; then source_name=$wanted
+  elif [[ -n "${1:-}${CC_SWITCH_SOURCE:-}" ]]; then echo "cc-switch: unknown source '$wanted' (see --providers)" >&2; return 1
+  else source_name=$(printf '%s\n' "$names" | head -n1); fi
+}
+
+# Fill the global `models` array for the current source.
+load_models() {
+  local line
+  models=()
+  if [[ -n "${CC_SWITCH_MODELS:-}" ]]; then
+    for line in $CC_SWITCH_MODELS; do models+=("$line"); done
+  elif [[ -n "$source_name" ]]; then
+    while IFS= read -r line; do models+=("$line"); done < <(catalog_tool models "$source_name")
+  else
+    for line in $builtin_models; do models+=("$line"); done
+  fi
+}
+
 valid_change() {
   local tier=${1%%=*} model=${1#*=}
   [[ "$1" == *=* ]] || { echo "cc-switch: expected TIER=MODEL, got '$1'" >&2; return 1; }
@@ -77,6 +130,8 @@ show() {
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
   --show) load_current; show; exit 0 ;;
+  --providers) catalog_tool providers | while IFS=$'\t' read -r name count; do printf '%-24s %s models\n' "$name" "$count"; done; exit 0 ;;
+  --list) resolve_source "${2:-}"; load_models; printf '%s\n' "${models[@]}"; exit 0 ;;
 esac
 if (($#)); then
   for change in "$@"; do valid_change "$change"; done
@@ -89,33 +144,67 @@ fi
 # Interactive: stage changes, write once on save.
 load_current
 staged=("${current[@]}")
+resolve_source
+load_models
+
+# Fill `view`: models matching the tier name first, then the rest; optional text filter.
+build_view() {
+  local tier=$1 filter=$2 m lower
+  local first=() rest=()
+  view=()
+  for m in "${models[@]}"; do
+    lower=$(printf '%s' "$m" | tr 'A-Z' 'a-z')
+    [[ -z "$filter" || "$lower" == *"$filter"* ]] || continue
+    if [[ "$lower" == *"$tier"* ]]; then first+=("$m"); else rest+=("$m"); fi
+  done
+  if ((${#first[@]})); then view+=("${first[@]}"); fi
+  if ((${#rest[@]})); then view+=("${rest[@]}"); fi
+}
+
+pick_source() {
+  local names=() n choice i
+  while IFS= read -r n; do names+=("$n"); done < <(provider_names)
+  echo
+  echo 'Model source:'
+  for i in "${!names[@]}"; do
+    printf ' %s %2d) %s\n' "$([[ "${names[i]}" == "$source_name" ]] && echo '*' || echo ' ')" $((i + 1)) "${names[i]}"
+  done
+  read -r -p 'Choice: ' choice || return 1
+  if [[ "$choice" =~ ^[0-9]+$ ]] && ((choice >= 1 && choice <= ${#names[@]})); then
+    source_name=${names[choice - 1]}
+    mkdir -p "$(dirname "$source_file")" && printf '%s\n' "$source_name" > "$source_file" || true
+    load_models
+  fi
+}
 
 pick_model() {
-  local tier=$1 i choice model mark t
+  local tier=$1 i choice model mark t filter=''
   t=$(tier_index "$tier")
-  echo
-  echo "Model for $tier:"
-  for i in "${!models[@]}"; do
-    mark=' '; [[ "${models[i]}" == "${staged[$t]}" ]] && mark='*'
-    printf ' %s %2d) %s\n' "$mark" $((i + 1)) "${models[i]}"
+  while true; do
+    build_view "$tier" "$filter"
+    echo
+    echo "Model for $tier  [source: ${source_name:-built-in list}${filter:+, filter: $filter}]"
+    for i in "${!view[@]}"; do
+      mark=' '; [[ "${view[i]}" == "${staged[$t]}" ]] && mark='*'
+      printf ' %s %2d) %s\n' "$mark" $((i + 1)) "${view[i]}"
+    done
+    ((${#view[@]})) || echo '    (no matches)'
+    echo '    /text) filter list   c) custom model ID   d) built-in default   b) back'
+    read -r -p 'Choice: ' choice || return 1
+    case "$choice" in
+      b|B|'') return 0 ;;
+      d|D) staged[$t]=''; return 0 ;;
+      /*) filter=$(printf '%s' "${choice#/}" | tr 'A-Z' 'a-z') ;;
+      c|C)
+        read -r -p 'Model ID: ' model || return 1
+        if valid_change "$tier=$model"; then staged[$t]=$model; return 0; fi ;;
+      *)
+        if [[ "$choice" =~ ^[0-9]+$ ]] && ((choice >= 1 && choice <= ${#view[@]})); then
+          staged[$t]=${view[choice - 1]}; return 0
+        fi
+        echo "Invalid choice: $choice" >&2 ;;
+    esac
   done
-  echo '    c) custom model ID'
-  echo '    d) built-in default (remove override)'
-  echo '    b) back'
-  read -r -p 'Choice: ' choice || return 1
-  case "$choice" in
-    b|B|'') return 0 ;;
-    d|D) staged[$t]='' ;;
-    c|C)
-      read -r -p 'Model ID: ' model || return 1
-      if valid_change "$tier=$model"; then staged[$t]=$model; fi ;;
-    *)
-      if [[ "$choice" =~ ^[0-9]+$ ]] && ((choice >= 1 && choice <= ${#models[@]})); then
-        staged[$t]=${models[choice - 1]}
-      else
-        echo "Invalid choice: $choice" >&2
-      fi ;;
-  esac
 }
 
 while true; do
@@ -126,6 +215,7 @@ while true; do
     [[ "${staged[$t]}" != "${current[$t]}" ]] && note='  (changed)'
     printf '  %d) %-7s %s%s\n' $((i + 1)) "$tier" "${staged[$t]:-(built-in default)}" "$note"
   done
+  [[ -z "$source_name" ]] || echo "  p) model source: $source_name"
   echo '  s) save and quit    q) quit without saving'
   read -r -p 'Choice: ' choice || { echo; exit 1; }
   case "$choice" in
@@ -144,6 +234,7 @@ while true; do
         echo 'No changes.'
       fi
       exit 0 ;;
+    p|P) [[ -z "$source_name" ]] || pick_source || { echo; exit 1; } ;;
     q|Q) echo 'No changes saved.'; exit 0 ;;
     *) echo "Invalid choice: $choice" >&2 ;;
   esac

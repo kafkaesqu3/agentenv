@@ -2,9 +2,9 @@
 
 Bare agent installation and environment configuration for a shared golden image.
 Includes Claude Code, Codex, and OpenCode with a local OpenCode status display
-extension and a small set of plugins (below). No MCP servers, hooks, provider
-endpoints, or task-specific workflows are installed. Claude's model tiers are
-mapped explicitly (see [Claude model tiers](#claude-model-tiers)).
+extension and a small set of plugins (below). No MCP servers, hooks, model
+selections, provider endpoints, or task-specific workflows are installed. Claude's
+model tiers can be reassigned with `cc-switch` (see [Claude model tiers](#claude-model-tiers)).
 
 ## Plugins
 
@@ -323,34 +323,38 @@ variables must also be present when launching the corresponding agent.
 
 Claude Code resolves its `haiku`, `sonnet`, and `opus` aliases (used by `/model`,
 `--model`, and subagents that declare `model: haiku|sonnet|opus`) through the
-`ANTHROPIC_DEFAULT_{HAIKU,SONNET,OPUS}_MODEL` entries in `claude/settings.json`'s
-`env` block. Edit that block to change the baseline for every install, or override
-one tier when applying configuration:
+`ANTHROPIC_DEFAULT_{HAIKU,SONNET,OPUS}_MODEL` entries in the `env` block of
+Claude's `settings.json`. The baseline sets none, so Claude (or the
+`agentlaunch` profile that starts it) chooses the models. `settings.json` env
+entries override the launching environment, so only set them deliberately:
 
 ```bash
 AGENTENV_CLAUDE_OPUS_MODEL=claude-opus-5 ./install.sh --claude --config-only
 docker build --build-arg AGENTENV_CLAUDE_SONNET_MODEL=claude-sonnet-5 -t agentenv-base .
 ```
 
-Unset or empty overrides keep the baseline. Settings `env` entries take
-precedence over the launching shell.
-
-Inside a running container, `cc-switch` reassigns tiers in place without
-reapplying the rest of the configuration. It edits only those three `env`
-entries in `$CLAUDE_CONFIG_DIR/settings.json` (default `~/.claude`), keeping
-every other setting:
+Inside a running container or sandbox, `cc-switch` reassigns tiers in place. It
+edits only those three entries in `$CLAUDE_CONFIG_DIR/settings.json` (default
+`~/.claude`), keeping every other setting:
 
 ```bash
 cc-switch                                   # interactive menu: pick a tier, then a model
 cc-switch --show                            # print current mappings
 cc-switch opus=claude-opus-5 haiku=default  # scripted; "default" removes the override
+cc-switch --providers                       # model sources; --list [SOURCE] prints one
 ```
 
-The menu offers a built-in list of model IDs plus a custom entry (Bedrock/Vertex
-IDs and `[1m]` suffixes are accepted); set `CC_SWITCH_MODELS="id id ..."` to
-replace the list. Changes are staged until you save, and they apply to
-Claude sessions started afterward. A later `--config-only` run restores the
-baseline mappings.
+The model list comes from the provider catalogs `agentlaunch` stores in the
+guest (`~/.config/agentlaunch/config.json`), the same models Claude's picker
+shows after `agentlaunch --profile NAME`. OpenRouter-routed models that
+agentlaunch hides are hidden here too. Press `p` in the menu to switch source
+(for example `rdsec-ccug`); the choice is remembered under
+`~/.local/state/agentenv/`. Models matching the tier name are listed first, and
+`/text` filters the list. With no catalog, a built-in Claude list is used;
+`CC_SWITCH_SOURCE` and `CC_SWITCH_MODELS="id id ..."` override the source and
+list. Changes are staged until you save and apply to Claude sessions started
+afterward. A later `--config-only` run leaves the mappings alone unless
+`AGENTENV_CLAUDE_*_MODEL` is set.
 
 ## Environment and status display
 

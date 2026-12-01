@@ -25,6 +25,13 @@ class CcSwitchTests(unittest.TestCase):
         self.settings.chmod(0o640)
         self.env = dict(os.environ, CLAUDE_CONFIG_DIR=str(self.config))
         self.env.pop("CC_SWITCH_MODELS", None)
+        self.env.pop("CC_SWITCH_SOURCE", None)
+        self.env.update(XDG_CONFIG_HOME=str(Path(temp.name) / "cfg"), XDG_STATE_HOME=str(Path(temp.name) / "state"))
+        (Path(temp.name) / "cfg" / "agentlaunch").mkdir(parents=True)
+        (Path(temp.name) / "cfg" / "agentlaunch" / "config.json").write_text(json.dumps({"providers": {
+            "alpha": {"models": ["alpha-opus-1", "alpha-haiku-1", "x-openrouter"]},
+            "rdsec-ccug": {"models": ["gpt-9", "claude-haiku-9", "x-openrouter", "rone-auto", "claude-opus-9"]},
+            "empty": {"models": []}}}))
 
     def run_script(self, *args, stdin="", ok=True):
         result = subprocess.run(["bash", str(SCRIPT), *args], input=stdin, env=self.env,
@@ -70,6 +77,21 @@ class CcSwitchTests(unittest.TestCase):
         self.run_script(stdin="2\n1\nq\n")
         self.run_script(stdin="3\n1\n", ok=False)  # EOF mid-menu
         self.assertEqual(self.settings.read_bytes(), before)
+
+    def test_catalog_sources_filter_and_tier_order(self):
+        self.assertEqual(self.run_script("--providers").stdout.split(), [
+            "alpha", "3", "models", "rdsec-ccug", "3", "models"])
+        self.assertEqual(self.run_script("--list", "rdsec-ccug").stdout.split(),
+                         ["gpt-9", "claude-haiku-9", "claude-opus-9"])
+        self.run_script("--list", "nope", ok=False)
+        # first source is alpha; haiku models are listed first for the haiku tier.
+        out = self.run_script(stdin="1\nb\nq\n").stdout
+        self.assertLess(out.index("alpha-haiku-1"), out.index("alpha-opus-1"))
+
+    def test_interactive_source_switch_is_remembered_and_filter_works(self):
+        self.run_script(stdin="p\n2\n3\n/opus\n1\ns\n")
+        self.assertEqual(self.env_block()[KEY.format("OPUS")], "claude-opus-9")
+        self.assertIn("rdsec-ccug", self.run_script(stdin="q\n").stdout)
 
     def test_missing_settings_is_created(self):
         self.settings.unlink()
