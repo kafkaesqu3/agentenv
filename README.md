@@ -338,7 +338,7 @@ edits only those three entries in `$CLAUDE_CONFIG_DIR/settings.json` (default
 `~/.claude`), keeping every other setting:
 
 ```bash
-cc-switch                                   # interactive menu: pick a tier, then a model
+cc-switch                                   # arrow-key menu: pick a tier, then a model (type to filter)
 cc-switch --show                            # print current mappings
 cc-switch opus=claude-opus-5 haiku=default  # scripted; "default" removes the override
 cc-switch --providers                       # model sources; --list [SOURCE] prints one
@@ -347,9 +347,11 @@ cc-switch --providers                       # model sources; --list [SOURCE] pri
 The model list comes from the provider catalogs `agentlaunch` stores in the
 guest (`~/.config/agentlaunch/config.json`), the same models Claude's picker
 shows after `agentlaunch --profile NAME`. OpenRouter-routed models that
-agentlaunch hides are hidden here too. Press `p` in the menu to switch source
+agentlaunch hides are hidden here too. Pick the `model source` row in the menu to switch source
 (for example `rdsec-ccug`); the choice is remembered under
-`~/.local/state/agentenv/`. Models matching the tier name are listed first, and
+`~/.local/state/agentenv/`. Models matching the tier name are listed first; use the
+arrow keys, type to filter, and press Enter or Space to select (Esc goes back). Without a
+terminal, or with `CC_SWITCH_PLAIN=1`, numbered prompts are used instead, where
 `/text` filters the list. With no catalog, a built-in Claude list is used;
 `CC_SWITCH_SOURCE` and `CC_SWITCH_MODELS="id id ..."` override the source and
 list. Changes are staged until you save and apply to Claude sessions started

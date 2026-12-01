@@ -14,7 +14,7 @@ builtin_models='claude-fable-5-2 claude-opus-5-5 claude-opus-5 claude-opus-4-8 c
 
 usage() {
   cat <<EOF
-Usage: cc-switch                    interactive menu
+Usage: cc-switch                    interactive menu (arrow keys, type to filter; CC_SWITCH_PLAIN=1 for numbered prompts)
        cc-switch --show             print current tier mappings
        cc-switch --providers        list model sources (agentlaunch providers)
        cc-switch --list [SOURCE]    list the models of a source (default: remembered one)
@@ -207,6 +207,162 @@ pick_model() {
   done
 }
 
+# ---- Arrow-key menus (used when stdin and stdout are terminals) -------------------------
+# menu TITLE FILTERABLE START MARK
+#   menu_items: filterable entries; menu_extra: actions always shown after them.
+#   Up/Down move, Enter or Space select, typing filters (if FILTERABLE), Esc cancels.
+#   START = initial cursor row, MARK = item index drawn with '*' (-1 for none).
+#   Sets menu_kind (item|extra|cancel) and menu_index (index into menu_items/menu_extra).
+menu() {
+  local title=$1 filterable=$2 cursor=$3 mark=$4
+  local hint filter='' top=0 drawn=0 win=10 i idx nvis total key rest out ptr label esc_t=1
+  local vis=() lowered=()
+  ((BASH_VERSINFO[0] >= 4)) && esc_t=0.05
+  if ((${#menu_items[@]})); then
+    while IFS= read -r label; do lowered+=("$label"); done < <(printf '%s\n' "${menu_items[@]}" | tr 'A-Z' 'a-z')
+  fi
+  menu_kind=cancel menu_index=-1
+  while true; do
+    vis=()
+    for ((i = 0; i < ${#menu_items[@]}; i++)); do
+      if [[ -z "$filter" || "${lowered[i]}" == *"$filter"* ]]; then vis+=("$i"); fi
+    done
+    nvis=${#vis[@]}
+    total=$((nvis + ${#menu_extra[@]}))
+    ((cursor >= total)) && cursor=$((total - 1))
+    ((cursor < 0)) && cursor=0
+    ((cursor < top)) && top=$cursor
+    ((cursor >= top + win)) && top=$((cursor - win + 1))
+
+    out=''
+    if ((drawn)); then printf -v out '\033[%dA' "$drawn"; fi
+    out+=$'\r\033[J'"$title"$'\n'
+    if [[ "$filterable" == 1 ]]; then out+="Filter: $filter"$'\n'; fi
+    for ((i = top; i < top + win && i < total; i++)); do
+      if ((i < nvis)); then
+        idx=${vis[i]} label=${menu_items[idx]}
+        ptr=' '; ((idx == mark)) && ptr='*'
+      else
+        label=${menu_extra[i - nvis]} ptr=' '
+      fi
+      if ((i == cursor)); then out+=$'\033[7m'"> $ptr $label"$'\033[0m\n'; else out+="  $ptr $label"$'\n'; fi
+    done
+    if ((nvis == 0 && ${#menu_items[@]})); then out+=$'    (no matches)\n'; fi
+    if ((total > win)); then out+="  [$((cursor + 1))/$total]"$'\n'; fi
+    hint='Up/Down move, Enter/Space select'
+    if [[ "$filterable" == 1 ]]; then hint+=', type to filter'; fi
+    out+=$'\033[2m'"$hint, Esc back"$'\033[0m\n'
+    printf '%s' "$out"
+    drawn=$(printf '%s' "$out" | tr -cd '\n' | wc -c)
+
+    IFS= read -rsn1 key || break
+    case "$key" in
+      $'\033')
+        rest=''
+        IFS= read -rsn2 -t "$esc_t" rest || true
+        case "$rest" in
+          '[A'|'OA') cursor=$((cursor - 1)) ;;
+          '[B'|'OB') cursor=$((cursor + 1)) ;;
+          '[H') cursor=0 ;;
+          '[F') cursor=$((total - 1)) ;;
+          '') break ;;
+          '['[0-9]) IFS= read -rsn1 -t "$esc_t" _ || true ;;
+        esac ;;
+      ''|' ')
+        ((total)) || continue
+        if ((cursor < nvis)); then menu_kind=item menu_index=${vis[cursor]}; else menu_kind=extra menu_index=$((cursor - nvis)); fi
+        break ;;
+      $'\003') break ;;
+      $'\177'|$'\b') filter=${filter%?}; cursor=0; top=0 ;;
+      *)
+        if [[ "$filterable" == 1 && "$key" == [[:print:]] ]]; then
+          filter+=$(printf '%s' "$key" | tr 'A-Z' 'a-z'); cursor=0; top=0
+        elif [[ "$filterable" != 1 ]]; then
+          case "$key" in k) cursor=$((cursor - 1)) ;; j) cursor=$((cursor + 1)) ;; esac
+        fi ;;
+    esac
+  done
+  if ((drawn)); then printf '\033[%dA\r\033[J' "$drawn"; fi
+}
+
+tty_pick_model() {
+  local tier=$1 t i mark model
+  t=$(tier_index "$tier")
+  while true; do
+    build_view "$tier" ''
+    menu_items=(); mark=-1
+    if ((${#view[@]})); then
+      menu_items=("${view[@]}")
+      for i in "${!view[@]}"; do [[ "${view[i]}" == "${staged[$t]}" ]] && mark=$i; done
+    fi
+    menu_extra=('Custom model ID...' 'Built-in default' 'Back')
+    menu "Model for $tier  [source: ${source_name:-built-in list}]" 1 "$((mark < 0 ? 0 : mark))" "$mark"
+    case "$menu_kind:$menu_index" in
+      item:*) staged[$t]=${menu_items[menu_index]}; return 0 ;;
+      extra:0)
+        read -r -p 'Model ID: ' model || return 1
+        if valid_change "$tier=$model"; then staged[$t]=$model; return 0; fi ;;
+      extra:1) staged[$t]=''; return 0 ;;
+      *) return 0 ;;
+    esac
+  done
+}
+
+tty_pick_source() {
+  local i mark=-1
+  menu_items=(); menu_extra=('Back')
+  while IFS= read -r i; do menu_items+=("$i"); done < <(provider_names)
+  for i in "${!menu_items[@]}"; do [[ "${menu_items[i]}" == "$source_name" ]] && mark=$i; done
+  menu 'Model source' 1 "$((mark < 0 ? 0 : mark))" "$mark"
+  if [[ "$menu_kind" == item ]]; then
+    source_name=${menu_items[menu_index]}
+    mkdir -p "$(dirname "$source_file")" && printf '%s\n' "$source_name" > "$source_file" || true
+    load_models
+  fi
+}
+
+save_staged() {
+  local t tier
+  changes=()
+  for t in 0 1 2; do
+    tier=${tiers[t]}
+    [[ "${staged[$t]}" == "${current[$t]}" ]] && continue
+    changes+=("$tier=${staged[$t]:-default}")
+  done
+  if ((${#changes[@]})); then
+    settings_tool "${changes[@]}"
+    echo "Saved. Restart running Claude sessions to apply."
+  else
+    echo 'No changes.'
+  fi
+}
+
+tty_main() {
+  local i t note pos=0 actions
+  while true; do
+    menu_items=(); menu_extra=(); actions=()
+    for i in "${!tiers[@]}"; do
+      note=''; [[ "${staged[$i]}" != "${current[$i]}" ]] && note='  (changed)'
+      menu_items+=("$(printf '%-7s %s%s' "${tiers[i]}" "${staged[$i]:-(built-in default)}" "$note")")
+      actions+=("tier:$i")
+    done
+    if [[ -n "$source_name" ]]; then menu_items+=("model source: $source_name"); actions+=(source); fi
+    menu_items+=('Save and quit' 'Quit without saving'); actions+=(save quit)
+    menu "Claude model tiers ($settings)" 0 "$pos" -1
+    [[ "$menu_kind" == item ]] || { echo 'No changes saved.'; exit 0; }
+    pos=$menu_index
+    case "${actions[menu_index]}" in
+      tier:*) t=${actions[menu_index]#tier:}; tty_pick_model "${tiers[t]}" || { echo; exit 1; } ;;
+      source) tty_pick_source ;;
+      save) save_staged; exit 0 ;;
+      quit) echo 'No changes saved.'; exit 0 ;;
+    esac
+  done
+}
+
+if [[ -t 0 && -t 1 && -z "${CC_SWITCH_PLAIN:-}" ]]; then tty_main; fi
+
+# ---- Plain numbered menus (no terminal, or CC_SWITCH_PLAIN=1) ----------------------------
 while true; do
   echo
   echo "Claude model tiers ($settings)"

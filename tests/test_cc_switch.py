@@ -1,6 +1,9 @@
 """Behavior tests for docker/cc-switch; no network, no real agents."""
 import json
 import os
+import pty
+import select
+import time
 from pathlib import Path
 import subprocess
 import tempfile
@@ -92,6 +95,47 @@ class CcSwitchTests(unittest.TestCase):
         self.run_script(stdin="p\n2\n3\n/opus\n1\ns\n")
         self.assertEqual(self.env_block()[KEY.format("OPUS")], "claude-opus-9")
         self.assertIn("rdsec-ccug", self.run_script(stdin="q\n").stdout)
+
+    def run_tty(self, keys):
+        """Drive the arrow-key menu through a pseudo-terminal."""
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execvpe("bash", ["bash", str(SCRIPT)], self.env)
+        out = b""
+        def drain(wait):
+            nonlocal out
+            end = time.time() + wait
+            while time.time() < end:
+                if select.select([fd], [], [], 0.05)[0]:
+                    try:
+                        chunk = os.read(fd, 65536)
+                    except OSError:
+                        return
+                    if not chunk:
+                        return
+                    out += chunk
+        drain(0.5)
+        for key in keys:
+            os.write(fd, key)
+            drain(0.3)
+        _, status = os.waitpid(pid, 0)
+        os.close(fd)
+        return status, out.decode(errors="replace")
+
+    def test_tty_arrow_menu_filter_and_save(self):
+        down, enter = b"\x1b[B", b"\r"
+        # sonnet row (down) -> Enter; source alpha lists haiku/opus ids; filter "opus" -> Enter;
+        # then down x3 to "Save and quit" (rows: haiku, sonnet, opus, source, save) -> Space.
+        keys = [down, enter, b"o", b"p", b"u", b"s", enter, down, down, down, b" "]
+        status, out = self.run_tty(keys)
+        self.assertEqual(status, 0, out)
+        self.assertEqual(self.env_block()[KEY.format("SONNET")], "alpha-opus-1")
+
+    def test_tty_escape_quits_without_saving(self):
+        before = self.settings.read_bytes()
+        status, out = self.run_tty([b"\x1b[B", b"\r", b"\x1b", b"\x1b"])
+        self.assertEqual(status, 0, out)
+        self.assertEqual(self.settings.read_bytes(), before)
 
     def test_missing_settings_is_created(self):
         self.settings.unlink()
