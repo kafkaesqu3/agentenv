@@ -16,3 +16,9 @@ or explain any blocker that prevents committing. Do not push unless requested.
 
 Outside a Git repository, complete the task without creating a repository just to
 make a commit.
+
+# Optional MCP tools
+
+When asked about optional MCP tools or when a task needs a missing capability,
+use the `mcpjungle` skill and `agentenv mcp list` to recommend a group for
+the current harness.

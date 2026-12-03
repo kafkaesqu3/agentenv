@@ -15,6 +15,7 @@ capabilities:
           - chatgpt.com:443
           - api.anthropic.com:443
           - platform.claude.com:443
+          - 100.85.107.118:8080
   - type: com.docker.sandbox/credential@1
     optional: true
     config:

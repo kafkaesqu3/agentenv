@@ -26,6 +26,9 @@ docker run --rm "$image" bash -ec '
   codex --version
   claude-yolo --help >/dev/null
   codex-yolo --help >/dev/null
+  agentenv mcp --help >/dev/null
+  test -f "$HOME/.agents/skills/mcpjungle/SKILL.md"
+  test -f "$HOME/.claude/skills/mcpjungle/SKILL.md"
   cc-switch --show | grep -Fq "opus    (built-in default)"
   opencode --version
   bash /opt/agentenv/doctor.sh

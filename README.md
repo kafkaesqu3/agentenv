@@ -2,8 +2,9 @@
 
 Bare agent installation and environment configuration for a shared golden image.
 Includes Claude Code, Codex, and OpenCode with a local OpenCode status display
-extension and a small set of plugins (below). No MCP servers, hooks, model
-selections, provider endpoints, or task-specific workflows are installed. Claude's
+extension and a small set of plugins (below). MCPJungle tools are available
+on request. The baseline leaves MCP servers, hooks, model selections, provider
+endpoints, and task-specific workflows unconfigured. Claude's
 model tiers can be reassigned with `cc-switch` (see [Claude model tiers](#claude-model-tiers)).
 
 ## Plugins
@@ -36,6 +37,36 @@ OpenCode also references `AGENTS.md` explicitly in its instruction list.
 These files follow the same replacement-and-backup policy as other baseline assets.
 This applies to native installations and Docker images. Existing installations or
 persistent configuration volumes need a configuration-only run to receive it.
+
+## Select MCP tools for one launch
+
+The installers provide `agentenv mcp` and the shared `mcpjungle` discovery skill.
+Plain `claude`, `codex`, and `opencode` launches make no agentenv request to
+MCPJungle. List the live catalog or inspect the tools in one group on demand:
+
+```sh
+agentenv mcp list
+agentenv mcp show research
+agentenv mcp run --group search -- codex
+agentenv mcp run --group research --group memory -- claude --resume
+agentenv mcp run --group browsing -- opencode --continue
+agentenv mcp run --all -- codex
+```
+
+Selections apply to the launched process. Additional client arguments follow
+the client name. The Docker image also supports `claude-yolo` and `codex-yolo`.
+With launchers that skip shared instructions, use `agentenv mcp list` directly.
+Each selected group has its own client name, so overlapping groups can expose
+the same tool twice. `--all` uses the gateway's aggregate endpoint, including
+tools outside any group. OpenCode uses a standalone server for this launch.
+
+The default gateway is `http://100.85.107.118:8080`. Set
+`AGENTENV_MCPJUNGLE_URL` to use another base URL reachable from the agent's
+environment. Group discovery reads `/api/dashboard/tool-groups` and uses the
+advertised Streamable HTTP endpoints. Groups without descriptions display
+their contributing servers. The launcher uses Python 3 from the shared
+toolchain. Existing installations can pick it up with `--config-only` (or
+`-ConfigOnly` on Windows).
 
 ## Docker image: agentenv-base
 
