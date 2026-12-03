@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tarfile
 import tempfile
 import unittest
 import shutil
@@ -34,6 +35,7 @@ class InstallTests(unittest.TestCase):
         self.env.pop("OPENCODE_CONFIG_DIR", None)
         self.env.pop("OPENCODE_CONFIG", None)
         self.mock("npm", 'printf "npm %s\\n" "$*" >> "$CALLS"\n'
+                  'if [ "${5:-}" = --cache ]; then exit 0; fi\n'
                   'if [ "${FAIL_NPM:-}" = 1 ]; then exit 42; fi\n'
                   'if [ "$1" = install ]; then mkdir -p "$HOME/.local/bin"; cp "$HOME/bin/codex" "$HOME/bin/opencode" "$HOME/.local/bin/"; fi\n')
         for agent in ("codex", "opencode", "claude"):
@@ -73,12 +75,45 @@ class InstallTests(unittest.TestCase):
         self.assertFalse((self.home / '.local/state/agentenv/env.ps1').exists())
 
     def test_npm_installs_in_user_prefix(self):
+        self.mock('uname', 'echo Linux\n')
         self.mock('npm', 'test "$1 $2 $3" = "install --global --prefix" || exit 13\n'
+                  'if [ "$5" = --cache ]; then exit 0; fi\n'
                   'test "$4" = "$HOME/.local" || exit 13\n'
                   'mkdir -p "$4/bin"\n'
                   'case "$5" in @openai/*) agent=codex ;; *) agent=opencode ;; esac\n'
                   'cp "$HOME/bin/$agent" "$4/bin/$agent"\n')
         self.run_install('--codex', '--opencode')
+        self.assertNotIn('nodejs.org', self.calls.read_text())
+
+    def test_linux_recovers_from_npm_that_fails_only_on_install(self):
+        self.mock('uname', 'if [ "$1" = -s ]; then echo Linux; else echo x86_64; fi\n')
+        self.mock('npm', 'if [ "$1" = --version ]; then echo 12.2.0; exit 0; fi\n'
+                  'echo "LRU is not a constructor" >&2\n'
+                  'printf "system npm %s\\n" "$*" >> "$CALLS"\n'
+                  'exit 1\n')
+        runtime_name = 'node-v24.23.0-linux-x64'
+        archive = self.home / 'fixture.tar.gz'
+        with tarfile.open(archive, 'w:gz') as bundle:
+            bundle.add(shutil.which('node'), arcname=f'{runtime_name}/bin/node')
+            self.mock('bundled-npm', 'test "$(command -v node)" = "${0%/*}/node"\n'
+                      'if [ "$5" = --cache ]; then exit 0; fi\n'
+                      'printf "bundled npm %s\\n" "$5" >> "$CALLS"\n'
+                      'cp "$HOME/bin/codex" "$HOME/bin/opencode" "$HOME/.local/bin/"\n')
+            bundle.add(self.bin / 'bundled-npm', arcname=f'{runtime_name}/bin/npm')
+        self.mock('curl', 'if [ "$1" = --version ]; then echo "curl mock"; exit 0; fi\n'
+                  'printf "download %s\\n" "$*" >> "$CALLS"\n'
+                  'cp "$HOME/fixture.tar.gz" "${@: -1}"\n')
+        self.mock('sha256sum', 'test "$* " = "--check --status "\n'
+                  'read -r checksum archive\n'
+                  f'test "$archive" = "{runtime_name}.tar.gz"\n'
+                  'test "${#checksum}" = 64\n')
+        self.run_install('--codex', '--opencode')
+        self.run_install(script='codex/install.sh')
+        calls = self.calls.read_text()
+        self.assertEqual(calls.count('download '), 1)
+        self.assertEqual(calls.count('bundled npm @openai/codex@latest'), 2)
+        self.assertEqual(calls.count('bundled npm @opencode/cli@latest'), 1)
+        self.assertNotIn(f'system npm install --global --prefix {self.home}/.local @', calls)
 
     def test_all_requests_latest_every_run(self):
         for _ in range(2):

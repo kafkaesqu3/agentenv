@@ -26,6 +26,61 @@ install_plugins() {
   esac
 }
 
+npm_install_works() (
+  command -v npm >/dev/null || return 1
+  local scratch
+  scratch=$(mktemp -d) || return 1
+  trap 'rm -rf "$scratch"' EXIT
+  cd "$scratch" || return 1
+  mkdir -p prefix/lib/node_modules || return 1
+  printf '%s\n' '{"name":"agentenv-npm-probe","version":"1.0.0"}' > package.json || return 1
+  npm install --global --prefix "$scratch/prefix" --cache "$scratch/cache" \
+    --offline --dry-run --ignore-scripts --no-audit --no-fund "$scratch" >/dev/null 2>&1
+)
+
+install_bundled_node() (
+  local version=$1 archive=$2 checksum=$3 directory=$4 scratch
+  mkdir -p "$directory" || return 1
+  scratch=$(mktemp -d "$directory/.node-download.XXXXXXXX") || return 1
+  trap 'rm -rf "$scratch"' EXIT
+  cd "$scratch" || return 1
+  curl --fail --silent --show-error --location \
+    "https://nodejs.org/dist/$version/$archive" -o "$archive" || return 1
+  printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status || {
+    echo "Checksum verification failed for $archive." >&2
+    return 1
+  }
+  tar -xzf "$archive" || return 1
+  # Publish the complete directory in one rename, including during concurrent installs.
+  mv -T "${archive%.tar.gz}" "$directory/${archive%.tar.gz}" 2>/dev/null ||
+    [[ -x "$directory/${archive%.tar.gz}/bin/npm" ]]
+)
+
+ensure_linux_npm() {
+  local version=v24.23.0 arch checksum archive directory runtime
+  if npm_install_works; then return 0; fi
+  case "$(uname -m)" in
+    x86_64)
+      arch=x64
+      checksum=87245483164e626bcc267117435d5642609c53df37a26cc51d9545cc9956b49a ;;
+    aarch64|arm64)
+      arch=arm64
+      checksum=bf65da170e4379961830989f2ae8e56cc537797ff836568da955ea66a267a7fd ;;
+    *)
+      echo 'npm failed its install check. Install a working Node.js 22+ and npm pair for this architecture.' >&2
+      return 1 ;;
+  esac
+  archive="node-$version-linux-$arch.tar.gz"
+  directory="$HOME/.local/opt/agentenv"
+  runtime="$directory/${archive%.tar.gz}"
+  if [[ ! -x "$runtime/bin/node" || ! -x "$runtime/bin/npm" ]]; then
+    echo 'npm failed its install check. Downloading Node.js with bundled npm.' >&2
+    install_bundled_node "$version" "$archive" "$checksum" "$directory" || return 1
+  fi
+  export PATH="$runtime/bin:$PATH"
+  npm_install_works || { echo "Bundled npm failed its install check in $runtime/bin." >&2; return 1; }
+}
+
 install_agent() {
   local agent=$1 config_only=false arg package prefix binary scratch
   shift
@@ -56,6 +111,7 @@ install_agent() {
         binary="$prefix/claude"
         ;;
       codex|opencode)
+        if [[ "$(uname -s)" == Linux ]]; then ensure_linux_npm || return 1; fi
         command -v npm >/dev/null || { echo 'npm is required.' >&2; return 1; }
         if [[ "$agent" == codex ]]; then package='@openai/codex@latest'; else package='@opencode/cli@latest'; fi
         # Keep native installs writable without sudo or changing npm configuration.
