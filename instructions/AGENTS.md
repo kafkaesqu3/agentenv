@@ -4,6 +4,23 @@ Keep shared agent instructions in `AGENTS.md`. Keep `CLAUDE.md` as a small impor
 of the corresponding `AGENTS.md` (for example, `@AGENTS.md`), rather than duplicating
 instructions. Update the canonical `AGENTS.md` so only one edit is needed.
 
+# When to stop and raise an alert to me
+
+- If tool calls are broken or not working
+- A model provider is not responding
+- Subagents are failing
+- Cannot search the internet, fetch URLs, get blocked by a firewall
+- There is an error in your execution environment
+- Resources are unavailable
+
+
+
+# Git maintenance
+
+Be sure to note when you arent operating in a git repository and cannot run commits. 
+
+If you are running in a git repository, maintain .gitignore to exclude environment files, build artifacts, etc, to leave the repository in a clean state
+
 # Task completion
 
 When the current working directory is inside a Git repository, automatically
