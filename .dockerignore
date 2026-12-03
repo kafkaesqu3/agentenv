@@ -12,6 +12,10 @@
 !lib/statusline/package.json
 !tools/
 !tools/install.sh
+!tools/agentenv
+!skills/
+!skills/mcpjungle/
+!skills/mcpjungle/SKILL.md
 !claude/
 !claude/install.sh
 !claude/settings.json
@@ -29,5 +33,6 @@
 !docker/entrypoint.sh
 !docker/claude-yolo
 !docker/codex-yolo
+!docker/cc-switch
 !docker/link-skills.sh
 !docker/sbx-auth.py

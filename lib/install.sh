@@ -3,6 +3,29 @@
 set -euo pipefail
 agentenv_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
+# Fetch the plugins declared in each agent's baseline config. Needs the network, so it
+# runs at build time only; --config-only keeps the declarations but fetches nothing.
+install_plugins() {
+  local agent=$1 binary=$2 plugin
+  case "$agent" in
+    claude)
+      "$binary" plugin marketplace add anthropics/claude-plugins-official
+      "$binary" plugin marketplace add obra/superpowers-marketplace
+      for plugin in superpowers@superpowers-marketplace frontend-design@claude-plugins-official \
+        code-review@claude-plugins-official code-simplifier@claude-plugins-official; do
+        "$binary" plugin install "$plugin"
+      done
+      ;;
+    codex)
+      "$binary" plugin marketplace add obra/superpowers
+      "$binary" plugin add superpowers@superpowers-dev
+      ;;
+    opencode)
+      "$binary" plugin add superpowers@git+https://github.com/obra/superpowers.git
+      ;;
+  esac
+}
+
 npm_install_works() (
   command -v npm >/dev/null || return 1
   local scratch
@@ -101,5 +124,7 @@ install_agent() {
     "$binary" --version
   fi
   node "$agentenv_root/lib/configure.mjs" "$agent" --bin "$prefix"
+  # After configure: it rewrites the config files that declare the plugins.
+  [[ "$config_only" == true ]] || install_plugins "$agent" "$binary"
   echo "$agent baseline installed. Open a new shell to load PATH and environment changes."
 }

@@ -10,11 +10,13 @@ foreach ($file in Get-ChildItem -LiteralPath $repo -Filter '*.ps1' -Recurse | Wh
 $testRoot = Join-Path $repo ('.test powershell ' + [Guid]::NewGuid().ToString())
 [void](New-Item -ItemType Directory -Path $testRoot)
 # Preserve the session's environment. Never change the caller's actual home/profile.
-$names = @('CLAUDE_CONFIG_DIR','CODEX_HOME','OPENCODE_CONFIG_DIR','OPENCODE_CONFIG','OTEL_EXPORTER_OTLP_ENDPOINT','PATH')
+$names = @('HOME','USERPROFILE','CLAUDE_CONFIG_DIR','CODEX_HOME','OPENCODE_CONFIG_DIR','OPENCODE_CONFIG','OTEL_EXPORTER_OTLP_ENDPOINT','PATH')
 $saved = @{}
 foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 $savedProfile = $PROFILE
 try {
+    $env:HOME = $testRoot
+    $env:USERPROFILE = $testRoot
     $env:CLAUDE_CONFIG_DIR = Join-Path $testRoot 'claude'
     $env:CODEX_HOME = Join-Path $testRoot 'codex'
     $env:OPENCODE_CONFIG_DIR = Join-Path $testRoot 'opencode'
@@ -36,6 +38,11 @@ try {
     $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'https://example.invalid'
     . $profileFile
     if ($env:OTEL_EXPORTER_OTLP_ENDPOINT) { throw 'OpenCode OTLP environment not disabled' }
+    & agentenv mcp --help | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'MCP launcher failed' }
+    if (-not (Test-Path -LiteralPath (Join-Path $env:CLAUDE_CONFIG_DIR 'skills/mcpjungle/SKILL.md'))) {
+        throw 'Claude MCP discovery skill missing'
+    }
     if (@(Get-ChildItem -LiteralPath $env:CLAUDE_CONFIG_DIR -Filter 'settings.json.bak.*').Count -ne 0) { throw 'Repeated run changed config' }
     Write-Output 'PowerShell parse and configuration smoke tests passed.'
 } finally {

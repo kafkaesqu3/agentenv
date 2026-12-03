@@ -1,6 +1,29 @@
 $ErrorActionPreference = 'Stop'
 $AgentEnvRoot = Split-Path -Parent $PSScriptRoot
 
+# Fetch the plugins declared in each agent's baseline config (build time only).
+function Install-Plugins {
+    param([string]$Agent, [string]$Binary)
+    $commands = switch ($Agent) {
+        'claude' {
+            ,@('plugin','marketplace','add','anthropics/claude-plugins-official')
+            ,@('plugin','marketplace','add','obra/superpowers-marketplace')
+            foreach ($plugin in 'superpowers@superpowers-marketplace','frontend-design@claude-plugins-official','code-review@claude-plugins-official','code-simplifier@claude-plugins-official') {
+                ,@('plugin','install',$plugin)
+            }
+        }
+        'codex' {
+            ,@('plugin','marketplace','add','obra/superpowers')
+            ,@('plugin','add','superpowers@superpowers-dev')
+        }
+        'opencode' { ,@('plugin','add','superpowers@git+https://github.com/obra/superpowers.git') }
+    }
+    foreach ($arguments in $commands) {
+        & $Binary @arguments
+        if ($LASTEXITCODE -ne 0) { throw "$Agent plugin command failed: $($arguments -join ' ')" }
+    }
+}
+
 function Install-Agent {
     param([ValidateSet('claude','codex','opencode')][string]$Agent, [switch]$ConfigOnly)
     if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js 22+ is required.' }
@@ -40,5 +63,7 @@ function Install-Agent {
     if ($binPath) { $configArgs += @('--bin', $binPath) }
     & node @configArgs
     if ($LASTEXITCODE -ne 0) { throw "$Agent configuration failed." }
+    # After configure: it rewrites the config files that declare the plugins.
+    if (-not $ConfigOnly) { Install-Plugins -Agent $Agent -Binary $binary }
     Write-Output "$Agent baseline installed. Open a new PowerShell session to load PATH and environment changes."
 }

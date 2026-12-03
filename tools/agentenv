@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Select MCPJungle tools for a single agent process."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from urllib.error import URLError
+from urllib.parse import urljoin, urlsplit
+from urllib.request import urlopen
+
+
+def http_url(url):
+    parts = urlsplit(url)
+    if parts.scheme not in ('http', 'https') or not parts.netloc:
+        raise ValueError(f'Expected an HTTP(S) URL: {url}')
+    return url
+
+
+def catalog(base):
+    url = base + '/api/dashboard/tool-groups'
+    try:
+        with urlopen(url, timeout=10) as response:
+            groups = json.load(response)['tool_groups']
+        return {group['name']: group for group in groups}
+    except (OSError, URLError, ValueError, KeyError, TypeError) as error:
+        raise ValueError(f'Cannot read the MCPJungle catalog at {url}: {error}') from error
+
+
+def group_named(groups, name):
+    if name not in groups:
+        raise ValueError(f'Unknown group {name!r}. Available: {", ".join(sorted(groups)) or "(none)"}')
+    return groups[name]
+
+
+def summary(group):
+    servers = sorted({tool['server'] for tool in group['tools']})
+    return group.get('description') or ', '.join(servers) or '(empty group)'
+
+
+def endpoints(base, names):
+    if not names:
+        return {'jungle_all': base + '/mcp'}
+    groups = catalog(base)
+    selected = {}
+    for name in dict.fromkeys(names):
+        group = group_named(groups, name)
+        alias = 'jungle_' + re.sub(r'[^a-zA-Z0-9_-]', '_', name)
+        if alias in selected:
+            raise ValueError(f'Selected groups share the client name {alias!r}')
+        endpoint = group.get('streamable_http_endpoint')
+        if not endpoint:
+            raise ValueError(f'Group {name!r} has no Streamable HTTP endpoint')
+        selected[alias] = http_url(urljoin(base + '/', endpoint))
+    return selected
+
+
+def opencode_config():
+    text = os.environ.get('OPENCODE_CONFIG_CONTENT') or '{}'
+    # The native loader accepts JSONC. Match quoted strings first so URLs and
+    # punctuation inside prompts survive comment and trailing-comma removal.
+    string = r'"(?:\\.|[^"\\])*"'
+    text = re.sub(string + r'|//[^\r\n]*|/\*.*?\*/',
+                  lambda match: ' ' if match[0].startswith('/') else match[0], text, flags=re.S)
+    text = re.sub(string + r'|,(?=\s*[\]}])',
+                  lambda match: '' if match[0] == ',' else match[0], text)
+    return json.loads(text)
+
+
+def client_command(client, args, selected):
+    if client in ('codex', 'codex-yolo'):
+        flags = []
+        for name, url in selected.items():
+            flags.extend(['-c', f'mcp_servers.{name}.url={json.dumps(url, ensure_ascii=False)}'])
+        return [client, *flags, *args]
+    if client in ('claude', 'claude-yolo'):
+        servers = {name: {'type': 'http', 'url': url} for name, url in selected.items()}
+        config = json.dumps({'mcpServers': servers})
+        return [client, '--mcp-config=' + config, *args]
+    if any(arg == '--server' or arg.startswith('--server=') for arg in args):
+        raise ValueError('OpenCode enrollment needs a local standalone server. Remove --server.')
+    config = opencode_config()
+    mcp = config.setdefault('mcp', {})
+    # OpenCode also accepts the older flat server map; keep its other entries.
+    if mcp and 'servers' not in mcp and 'timeout' not in mcp:
+        servers = mcp
+    else:
+        servers = mcp.setdefault('servers', {})
+    servers.update({name: {'type': 'remote', 'url': url} for name, url in selected.items()})
+    os.environ['OPENCODE_CONFIG_CONTENT'] = json.dumps(config)
+    if args and args[0] in ('serve', 'acp'):
+        return [client, *args]
+    return [client, '--standalone', *args]
+
+
+def launch(command):
+    if os.name != 'nt':
+        os.execvp(command[0], command)
+    # npm's Windows .cmd shims reparse arguments through cmd.exe. Invoke the
+    # installed package's bin directly so prompts and inline JSON stay literal.
+    client = command[0]
+    binary = shutil.which(client)
+    if not binary:
+        raise FileNotFoundError(f'{client} was not found on PATH')
+    command[0] = binary
+    if Path(binary).suffix.lower() in ('.cmd', '.bat'):
+        package = {'codex': '@openai/codex', 'opencode': '@opencode/cli'}.get(client)
+        if not package:
+            raise ValueError(f'Expected a native {client} executable on Windows')
+        root = Path(binary).parent / 'node_modules' / package
+        bins = json.loads((root / 'package.json').read_text(encoding='utf-8'))['bin']
+        target = root / (bins if isinstance(bins, str) else bins[client])
+        command[0] = str(target)
+        if target.suffix.lower() != '.exe':
+            node = shutil.which('node.exe')
+            if not node:
+                raise FileNotFoundError('node.exe was not found on PATH')
+            command.insert(0, node)
+    return subprocess.call(command)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog='agentenv')
+    mcp = parser.add_subparsers(required=True).add_parser('mcp', help='discover or select MCPJungle groups')
+    actions = mcp.add_subparsers(dest='action', required=True)
+    actions.add_parser('list', help='list groups with counts and descriptions')
+    actions.add_parser('show', help='inspect tools in one group').add_argument('name')
+    run = actions.add_parser('run', help='launch an agent with selected tools')
+    selection = run.add_mutually_exclusive_group(required=True)
+    selection.add_argument('--group', action='append', metavar='NAME', help='repeat to select several groups')
+    selection.add_argument('--all', action='store_true', help='use the full gateway')
+    run.add_argument('command', nargs=argparse.REMAINDER, metavar='-- CLIENT [ARGS...]')
+    args = parser.parse_args()
+    base = http_url(os.environ.get('AGENTENV_MCPJUNGLE_URL') or 'http://100.85.107.118:8080').rstrip('/')
+    if args.action == 'run':
+        clients = ('claude', 'codex', 'opencode', 'claude-yolo', 'codex-yolo')
+        if len(args.command) < 2 or args.command[0] != '--' or args.command[1] not in clients:
+            run.error('expected -- followed by one of: ' + ', '.join(clients))
+        selected = endpoints(base, args.group)
+        return launch(client_command(args.command[1], args.command[2:], selected))
+
+    groups = catalog(base)
+    if args.action == 'list':
+        for name, group in sorted(groups.items()):
+            print(f"{name}\t{group['tool_count']} tools\t{summary(group)}")
+        if not groups:
+            print('No groups configured.')
+    else:
+        group = group_named(groups, args.name)
+        print(f"{group['name']} ({group['tool_count']} tools)  {summary(group)}")
+        for tool in sorted(group['tools'], key=lambda item: item['canonical_name']):
+            description = ' '.join((tool.get('description') or '').split())
+            print(f"{tool['canonical_name']}\t{description[:180]}")
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        sys.exit(f'agentenv: {error}')

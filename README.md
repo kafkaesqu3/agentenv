@@ -2,8 +2,30 @@
 
 Bare agent installation and environment configuration for a shared golden image.
 Includes Claude Code, Codex, and OpenCode with a local OpenCode status display
-extension. No skills, MCP servers, hooks, model selections, provider endpoints,
-or task-specific workflows are installed.
+extension and a small set of plugins (below). MCPJungle tools are available
+on request. The baseline leaves MCP servers, hooks, model selections, provider
+endpoints, and task-specific workflows unconfigured. Claude's
+model tiers can be reassigned with `cc-switch` (see [Claude model tiers](#claude-model-tiers)).
+
+## Plugins
+
+| Plugin | Claude Code | Codex | OpenCode |
+|---|---|---|---|
+| superpowers (`obra/superpowers`) | yes | yes | yes |
+| frontend-design, code-review, code-simplifier (`anthropics/claude-plugins-official`) | yes | no | no |
+
+Plugin systems differ per agent. Claude Code and Codex use marketplaces
+(`claude plugin install`, `codex plugin add`); OpenCode lists plugin packages
+in `opencode.json`. Superpowers publishes native packages for all three. The
+other three are Claude-format (a skill, a slash command, a subagent), so they
+are Claude-only.
+
+Each agent's baseline config declares its plugins, so `--config-only` keeps them
+enabled. A full install (`install.sh`, Docker build) also fetches them, which
+keeps launch offline and fast. A `--config-only` run on a volume that never
+received the fetch declares plugins without downloading them; rerun a full
+install to fetch. OpenCode keeps its plugin in `~/.cache/opencode`, which the
+Docker build preserves.
 
 Shared completion instructions in `instructions/AGENTS.md` tell agents to commit
 verified task changes automatically when working inside a Git repository, leave
@@ -15,6 +37,36 @@ OpenCode also references `AGENTS.md` explicitly in its instruction list.
 These files follow the same replacement-and-backup policy as other baseline assets.
 This applies to native installations and Docker images. Existing installations or
 persistent configuration volumes need a configuration-only run to receive it.
+
+## Select MCP tools for one launch
+
+The installers provide `agentenv mcp` and the shared `mcpjungle` discovery skill.
+Plain `claude`, `codex`, and `opencode` launches make no agentenv request to
+MCPJungle. List the live catalog or inspect the tools in one group on demand:
+
+```sh
+agentenv mcp list
+agentenv mcp show research
+agentenv mcp run --group search -- codex
+agentenv mcp run --group research --group memory -- claude --resume
+agentenv mcp run --group browsing -- opencode --continue
+agentenv mcp run --all -- codex
+```
+
+Selections apply to the launched process. Additional client arguments follow
+the client name. The Docker image also supports `claude-yolo` and `codex-yolo`.
+With launchers that skip shared instructions, use `agentenv mcp list` directly.
+Each selected group has its own client name, so overlapping groups can expose
+the same tool twice. `--all` uses the gateway's aggregate endpoint, including
+tools outside any group. OpenCode uses a standalone server for this launch.
+
+The default gateway is `http://100.85.107.118:8080`. Set
+`AGENTENV_MCPJUNGLE_URL` to use another base URL reachable from the agent's
+environment. Group discovery reads `/api/dashboard/tool-groups` and uses the
+advertised Streamable HTTP endpoints. Groups without descriptions display
+their contributing servers. The launcher uses Python 3 from the shared
+toolchain. Existing installations can pick it up with `--config-only` (or
+`-ConfigOnly` on Windows).
 
 ## Docker image: agentenv-base
 
@@ -297,6 +349,45 @@ References: [Homebrew Node 24](https://formulae.brew.sh/formula/node@24),
 OpenCode's `OPENCODE_CONFIG` can select its main JSON file; the UI configuration
 and environment assets still live in the directory above. Custom directory
 variables must also be present when launching the corresponding agent.
+
+## Claude model tiers
+
+Claude Code resolves its `haiku`, `sonnet`, and `opus` aliases (used by `/model`,
+`--model`, and subagents that declare `model: haiku|sonnet|opus`) through the
+`ANTHROPIC_DEFAULT_{HAIKU,SONNET,OPUS}_MODEL` entries in the `env` block of
+Claude's `settings.json`. The baseline sets none, so Claude (or the
+`agentlaunch` profile that starts it) chooses the models. `settings.json` env
+entries override the launching environment, so only set them deliberately:
+
+```bash
+AGENTENV_CLAUDE_OPUS_MODEL=claude-opus-5 ./install.sh --claude --config-only
+docker build --build-arg AGENTENV_CLAUDE_SONNET_MODEL=claude-sonnet-5 -t agentenv-base .
+```
+
+Inside a running container or sandbox, `cc-switch` reassigns tiers in place. It
+edits only those three entries in `$CLAUDE_CONFIG_DIR/settings.json` (default
+`~/.claude`), keeping every other setting:
+
+```bash
+cc-switch                                   # arrow-key menu: pick a tier, then a model (type to filter)
+cc-switch --show                            # print current mappings
+cc-switch opus=claude-opus-5 haiku=default  # scripted; "default" removes the override
+cc-switch --providers                       # model sources; --list [SOURCE] prints one
+```
+
+The model list comes from the provider catalogs `agentlaunch` stores in the
+guest (`~/.config/agentlaunch/config.json`), the same models Claude's picker
+shows after `agentlaunch --profile NAME`. OpenRouter-routed models that
+agentlaunch hides are hidden here too. Pick the `model source` row in the menu to switch source
+(for example `rdsec-ccug`); the choice is remembered under
+`~/.local/state/agentenv/`. Models matching the tier name are listed first; use the
+arrow keys, type to filter, and press Enter or Space to select (Esc goes back). Without a
+terminal, or with `CC_SWITCH_PLAIN=1`, numbered prompts are used instead, where
+`/text` filters the list. With no catalog, a built-in Claude list is used;
+`CC_SWITCH_SOURCE` and `CC_SWITCH_MODELS="id id ..."` override the source and
+list. Changes are staged until you save and apply to Claude sessions started
+afterward. A later `--config-only` run leaves the mappings alone unless
+`AGENTENV_CLAUDE_*_MODEL` is set.
 
 ## Environment and status display
 

@@ -18,10 +18,18 @@ docker run --rm "$image" bash -ec '
   test -s "$HOME/.config/opencode/statusline-plugin/package.json"
   test -s "$HOME/.config/opencode/statusline-plugin/statusline.tsx"
   test -s "$HOME/.config/opencode/statusline-plugin/statusline-format.mjs"
+  claude plugin list | grep -Fq superpowers
+  claude plugin list | grep -Fq code-simplifier
+  codex plugin list | grep -F superpowers@superpowers-dev | grep -Fq "installed, enabled"
+  test -d "$HOME/.cache/opencode/npm"
   claude --version
   codex --version
   claude-yolo --help >/dev/null
   codex-yolo --help >/dev/null
+  agentenv mcp --help >/dev/null
+  test -f "$HOME/.agents/skills/mcpjungle/SKILL.md"
+  test -f "$HOME/.claude/skills/mcpjungle/SKILL.md"
+  cc-switch --show | grep -Fq "opus    (built-in default)"
   opencode --version
   bash /opt/agentenv/doctor.sh
   test -n "$(ls "$HOME/.local/state/agentenv/manifests/")"

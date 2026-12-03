@@ -23,3 +23,10 @@ log_user_prompt = false
 exporter = "none"
 trace_exporter = "none"
 metrics_exporter = "none"
+
+[marketplaces.superpowers-dev]
+source_type = "git"
+source = "https://github.com/obra/superpowers.git"
+
+[plugins."superpowers@superpowers-dev"]
+enabled = true

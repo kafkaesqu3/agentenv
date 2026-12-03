@@ -39,7 +39,7 @@ class InstallTests(unittest.TestCase):
                   'if [ "${FAIL_NPM:-}" = 1 ]; then exit 42; fi\n'
                   'if [ "$1" = install ]; then mkdir -p "$HOME/.local/bin"; cp "$HOME/bin/codex" "$HOME/bin/opencode" "$HOME/.local/bin/"; fi\n')
         for agent in ("codex", "opencode", "claude"):
-            self.mock(agent, 'printf "mock 1.0\\n"\n')
+            self.mock(agent, f'printf "{agent} %s\\n" "$*" >> "$CALLS"\nprintf "mock 1.0\\n"\n')
         native = self.home / '.local/bin'
         native.mkdir(parents=True)
         (native / 'claude').symlink_to(self.bin / 'claude')
@@ -123,6 +123,28 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(calls.count(f"npm install --global --prefix {self.home}/.local @opencode/cli@latest"), 2)
         self.assertEqual(calls.count("claude-install latest"), 2)
 
+    def test_plugins_are_declared_in_config_and_fetched_only_on_full_install(self):
+        self.run_install('--config-only')
+        self.assertFalse(self.calls.exists())
+        claude = json.loads((self.home / 'claude/settings.json').read_text())
+        self.assertEqual(sorted(claude['enabledPlugins']), [
+            'code-review@claude-plugins-official', 'code-simplifier@claude-plugins-official',
+            'frontend-design@claude-plugins-official', 'superpowers@superpowers-marketplace'])
+        self.assertIn('plugins."superpowers@superpowers-dev"', (self.home / 'codex/config.toml').read_text())
+        opencode = json.loads((self.home / 'config/opencode/opencode.json').read_text())
+        self.assertEqual(opencode['plugins'], ['superpowers@git+https://github.com/obra/superpowers.git'])
+        self.run_install()
+        calls = self.calls.read_text()
+        for expected in ('claude plugin marketplace add anthropics/claude-plugins-official',
+                         'claude plugin install code-simplifier@claude-plugins-official',
+                         'codex plugin add superpowers@superpowers-dev',
+                         'opencode plugin add superpowers@git+https://github.com/obra/superpowers.git'):
+            self.assertIn(expected, calls)
+
+    def test_failed_plugin_fetch_fails_the_install(self):
+        self.mock('claude', 'if [ "${1:-}" = plugin ]; then exit 7; fi\nprintf "mock 1.0\\n"\n')
+        self.run_install('--claude', ok=False)
+
     def test_root_provisions_tools_before_selected_agent_and_records_manifest(self):
         (self.bin / 'node').symlink_to(shutil.which('node'))
         self.mock('uname', 'echo Darwin\n')
@@ -174,6 +196,17 @@ class InstallTests(unittest.TestCase):
         result = subprocess.run(config["statusLine"]["command"], shell=True, input="{}",
                                 text=True, capture_output=True, env=self.env)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_claude_model_tiers_only_when_overridden(self):
+        settings = self.home / "claude" / "settings.json"
+        self.run_install("--config-only", script="claude/install.sh")
+        env = json.loads(settings.read_text())["env"]
+        self.assertFalse([k for k in env if k.startswith("ANTHROPIC_DEFAULT_")])
+        self.env.update(AGENTENV_CLAUDE_OPUS_MODEL="claude-opus-5", AGENTENV_CLAUDE_HAIKU_MODEL="")
+        self.run_install("--config-only", script="claude/install.sh")
+        env = json.loads(settings.read_text())["env"]
+        self.assertEqual(env["ANTHROPIC_DEFAULT_OPUS_MODEL"], "claude-opus-5")
+        self.assertNotIn("ANTHROPIC_DEFAULT_HAIKU_MODEL", env)
 
     def test_failed_download_does_not_apply_config(self):
         self.env["FAIL_NPM"] = "1"
