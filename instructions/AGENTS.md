@@ -21,6 +21,16 @@ Be sure to note when you arent operating in a git repository and cannot run comm
 
 If you are running in a git repository, maintain .gitignore to exclude environment files, build artifacts, etc, to leave the repository in a clean state
 
+### Verify fixes before closing or removing branches or worktrees
+
+- Before claiming a fix landed, identify its commit or exact patch, inspect the  
+diff, and verify the change exists in the destination. A branch name,  
+ancestry, or `Already up to date` alone proves nothing about the fix.
+- Before recommending branch or worktree cleanup, check for unmerged commits  
+and uncommitted work. If the fix cannot be verified, say so and preserve the  
+source branch and worktree.
+- 
+
 # Task completion
 
 When the current working directory is inside a Git repository, automatically
