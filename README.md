@@ -395,7 +395,7 @@ afterward. A later `--config-only` run leaves the mappings alone unless
 | --- | --- | --- | --- |
 | Git/PR attribution | Empty native attribution settings | Additional developer instruction | Small attribution-only instruction file |
 | Telemetry/error/feedback | Native opt-out environment settings; feedback command disabled | Analytics and feedback disabled; all OTel exporters disabled | OTLP endpoint/headers removed by environment setup; sharing disabled |
-| Terminal history | Classic renderer; alternate screen disabled | `alternate_screen = "never"` | Default TUI has no verified no-alternate-screen setting |
+| Terminal history | Classic renderer; alternate screen disabled | `alternate_screen = "never"` | `OTUI_USE_ALTERNATE_SCREEN=false` in the generated environment (OpenTUI main-screen mode) |
 | Local history | 3,650-day transcript retention | Save all history; explicit local log directory | Native local sessions and logs retained, subject to upstream log trimming |
 | Status | Colored two-line display with model, project/folder, branch, a context progress bar, estimated session cost and duration | Native footer prioritizing model/effort, context used, input/output/total tokens, project and branch | Local status extension in the default session TUI with hostname, project, branch, provider, model, effort, context used/left and native session cost |
 
