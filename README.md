@@ -27,6 +27,10 @@ received the fetch declares plugins without downloading them; rerun a full
 install to fetch. OpenCode keeps its plugin in `~/.cache/opencode`, which the
 Docker build preserves.
 
+The Claude config step also merges `hasCompletedOnboarding: true` into
+`~/.claude.json` (`$CLAUDE_CONFIG_DIR/.claude.json` when set) to skip first-run
+onboarding, preserving other keys and leaving an unparseable file untouched.
+
 Shared completion instructions in `instructions/AGENTS.md` tell agents to commit
 verified task changes automatically when working inside a Git repository, leave
 unrelated changes untouched, and report the commit hash or a blocker. They do not
