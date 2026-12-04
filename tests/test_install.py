@@ -208,6 +208,17 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(env["ANTHROPIC_DEFAULT_OPUS_MODEL"], "claude-opus-5")
         self.assertNotIn("ANTHROPIC_DEFAULT_HAIKU_MODEL", env)
 
+    def test_claude_onboarding_preseeded_and_state_preserved(self):
+        state = self.home / "claude" / ".claude.json"
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps({"userID": "abc", "hasCompletedOnboarding": False}))
+        self.run_install("--config-only", script="claude/install.sh")
+        self.assertEqual(json.loads(state.read_text()),
+                         {"userID": "abc", "hasCompletedOnboarding": True})
+        state.write_text("{not json")
+        self.run_install("--config-only", script="claude/install.sh")
+        self.assertEqual(state.read_text(), "{not json")
+
     def test_failed_download_does_not_apply_config(self):
         self.env["FAIL_NPM"] = "1"
         self.run_install("--codex", ok=False)

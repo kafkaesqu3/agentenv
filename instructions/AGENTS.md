@@ -31,6 +31,10 @@ and uncommitted work. If the fix cannot be verified, say so and preserve the
 source branch and worktree.
 - 
 
+# Development rules
+
+- We prefer to work in docker containers when developing applications. You should avoid installing new packages outside of docker containers without user approval. 
+
 # Task completion
 
 When the current working directory is inside a Git repository, automatically
@@ -57,3 +61,12 @@ If you're adding fallbacks, i need to know about that. Hardcoded fallbacks shoul
 When asked about optional MCP tools or when a task needs a missing capability,
 use the `mcpjungle` skill and `agentenv mcp list` to recommend a group for
 the current harness.
+
+# Key files
+
+- docs/- maintain all documentation in markdown format here. 
+- [AGENTS.md](http://AGENTS.md) - this file. You should strive to maintain this file, being brief. Include rules for this project, feedback, etc. 
+
+- [ROADMAP.md](http://ROADMAP.md) - Maintain this file of what features need to be done next. When you finish a task and can think of a follow-on task, use this file to maintain state of whats left to do, or how we can improve, or of things deferred by the author. 
+- [VISION.md](http://GOALS.md) - this is not a file you should modify, rather this is a file you should reference as it will contain the author's overarching goals, workflows, and vision for what he's trying to accomplish. If what you're trying to do does not align with the contents of this file, you should seek clarification
+- [README.md](http://README.md) - this file needs to be short and succinct. It should contain the following sections: Intro (1 paragraph of what the project is), Features (bulleted list of 1 sentence each describing what the current code can do), Installation, Configuration (How do i configure the project, what files/commands), Usage (quickstart on how to use different features), References (related projects, research 
