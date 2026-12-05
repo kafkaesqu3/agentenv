@@ -206,6 +206,18 @@ npm prefix, so agent installation needs no sudo and leaves npm configuration
 unchanged. Native PowerShell installs use the configured npm global prefix,
 which must be writable.
 
+### One-line host install
+
+Installs agentenv directly on the host (no Docker or sandbox): clones the repo to
+`~/.agentenv` (`AGENTENV_HOME` overrides; rerun to update) and runs `install.sh`,
+which installs the tools, Claude Code, Codex and OpenCode with the baseline
+configuration. Arguments after `--` go to `install.sh`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kafkaesqu3/agentenv/main/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kafkaesqu3/agentenv/main/get.sh | bash -s -- --claude
+```
+
 ```bash
 ./install.sh                         # install/update all three
 ./install.sh --claude --codex         # selected agents
