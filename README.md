@@ -206,6 +206,18 @@ npm prefix, so agent installation needs no sudo and leaves npm configuration
 unchanged. Native PowerShell installs use the configured npm global prefix,
 which must be writable.
 
+### One-line host install
+
+Installs agentenv directly on the host (no Docker or sandbox): clones the repo to
+`~/.agentenv` (`AGENTENV_HOME` overrides; rerun to update) and runs `install.sh`,
+which installs the tools, Claude Code, Codex and OpenCode with the baseline
+configuration. Arguments after `--` go to `install.sh`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kafkaesqu3/agentenv/main/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/kafkaesqu3/agentenv/main/get.sh | bash -s -- --claude
+```
+
 ```bash
 ./install.sh                         # install/update all three
 ./install.sh --claude --codex         # selected agents
@@ -399,7 +411,7 @@ afterward. A later `--config-only` run leaves the mappings alone unless
 | --- | --- | --- | --- |
 | Git/PR attribution | Empty native attribution settings | Additional developer instruction | Small attribution-only instruction file |
 | Telemetry/error/feedback | Native opt-out environment settings; feedback command disabled | Analytics and feedback disabled; all OTel exporters disabled | OTLP endpoint/headers removed by environment setup; sharing disabled |
-| Terminal history | Classic renderer; alternate screen disabled | `alternate_screen = "never"` | Default TUI has no verified no-alternate-screen setting |
+| Terminal history | Classic renderer; alternate screen disabled | `alternate_screen = "never"` | `OTUI_USE_ALTERNATE_SCREEN=false` in the generated environment (OpenTUI main-screen mode) |
 | Local history | 3,650-day transcript retention | Save all history; explicit local log directory | Native local sessions and logs retained, subject to upstream log trimming |
 | Status | Colored two-line display with model, project/folder, branch, a context progress bar, estimated session cost and duration | Native footer prioritizing model/effort, context used, input/output/total tokens, project and branch | Local status extension in the default session TUI with hostname, project, branch, provider, model, effort, context used/left and native session cost |
 

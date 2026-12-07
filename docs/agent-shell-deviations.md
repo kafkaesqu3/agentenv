@@ -30,9 +30,11 @@ minimal foundation, not a migration of an existing agent-shell installation.
 
 ## Known parity limits
 
-- OpenCode's default TUI does not expose a verified no-alternate-screen switch.
-  The native Mini footer configuration is provided but does not itself select
-  that renderer. No terminal wrapper or custom plugin is added.
+- OpenCode's default TUI has no config-file switch for the alternate screen. The
+  generated environment sets OpenTUI's `OTUI_USE_ALTERNATE_SCREEN=false` (present
+  in v2.4.4) so the buffer stays in terminal scrollback on exit. It is an
+  upstream renderer variable, not a documented OpenCode setting, so re-verify it
+  after upgrades. No terminal wrapper or custom plugin is added.
 - OpenCode's diagnostic log has fixed upstream trimming (50 MiB to approximately
   25 MiB); this baseline does not provide indefinite diagnostic-log archival.
 - Codex and OpenCode have no verified native no-attribution key in the current

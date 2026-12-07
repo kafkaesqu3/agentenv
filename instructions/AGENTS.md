@@ -40,6 +40,16 @@ If you are running in a git repository, maintain .gitignore to exclude environme
 - Place worktrees in `.worktrees/<task-name>/` under the main checkout, never nested inside another worktree. Ignore `/.worktrees/` via `.git/info/exclude`.
 - Before committing: re-read the diff for unnecessary complexity, run only the tests and linters relevant to the change, run `git diff --check`, and validate changed JSON or YAML with a parser.
 
+### Verify fixes before closing or removing branches or worktrees
+
+- Before claiming a fix landed, identify its commit or exact patch, inspect the  
+diff, and verify the change exists in the destination. A branch name,  
+ancestry, or `Already up to date` alone proves nothing about the fix.
+- Before recommending branch or worktree cleanup, check for unmerged commits  
+and uncommitted work. If the fix cannot be verified, say so and preserve the  
+source branch and worktree.
+- 
+
 # Development rules
 
 - We prefer to work in docker containers when developing applications. You should avoid installing new packages outside of docker containers without user approval. 
@@ -66,6 +76,14 @@ unless requested.
 
 Outside a Git repository, complete the task without creating a repository just to
 make a commit.
+
+# Git operations
+
+NEVER author yourself in commit. 
+
+# Rules
+
+If you're adding fallbacks, i need to know about that. Hardcoded fallbacks should be used sparingly
 
 # Optional MCP tools
 

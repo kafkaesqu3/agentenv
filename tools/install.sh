@@ -33,7 +33,7 @@ case "$(uname -s)" in
       runtime_packages=()
     fi
     run ${elevate[@]+"${elevate[@]}"} apt-get update
-    run ${elevate[@]+"${elevate[@]}"} apt-get install -y git curl ca-certificates ripgrep fd-find jq ${runtime_packages[@]+"${runtime_packages[@]}"} python3 python3-venv bash tar gzip unzip
+    run ${elevate[@]+"${elevate[@]}"} apt-get install -y --no-install-recommends git curl ca-certificates ripgrep fd-find vim jq ${runtime_packages[@]+"${runtime_packages[@]}"} python3 python3-venv bash tar gzip unzip
     if ! $dry; then
       # uv's official installer does not require pip or modify system Python.
       scratch=$(mktemp -d)
