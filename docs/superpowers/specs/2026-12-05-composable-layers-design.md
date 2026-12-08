@@ -1,8 +1,8 @@
 # Composable agentenv layers
 
-## Resume here · 2026-12-06
+## Resume here · 2026-12-07
 
-The design and three-harness inventory are committed in `33fc54f`. A disposable config-only install verified today's baseline. The layer resolver, build commands, configuration migration, and pilot variants are still to build. The next decision is how users create, combine, and select variants through agentlaunch. Its existing runtime, profile, and harness flags give us the integration point. The proposed flag spellings and combination rules are open for agentlaunch to review. [Agentlaunch handoff](../../agentlaunch-variants.md) · [Implementation to-do list](../../../ROADMAP.md)
+The design and three-harness inventory are committed in `33fc54f`. A disposable config-only install verified the current baseline. The layer resolver, build commands, configuration migration, and pilot variants are still to build. The user wants to configure launches through an agentlaunch TUI. The proposal pairs the TUI with equivalent CLI operations and a shared agentenv resolution result. The handoff includes a sample launch screen, capability inspection, and the remaining launcher decisions. [Agentlaunch handoff](../../agentlaunch-variants.md) · [Implementation to-do list](../../../ROADMAP.md)
 
 The working direction is a first-party catalog in this repo, with an external catalog exercised by a downstream test. Agentenv owns portable recipes for Docker, Docker Sandboxes, and native hosts. The proposal gives fresh installs the base environment. Whether recognized existing installs should retain their developer features on upgrade is still open. The maintainer routing rule belongs in the root `AGENTS.md` after the implementation is verified. [Migration inventory and pilot checks](../../layer-pilots.md)
 
