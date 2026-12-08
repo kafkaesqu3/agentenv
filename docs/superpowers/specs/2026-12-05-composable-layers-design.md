@@ -1,10 +1,10 @@
 # Composable agentenv layers
 
-## Resume here · 2026-12-07
+## Resume here · 2026-12-08
 
-The design and three-harness inventory are committed in `33fc54f`. A disposable config-only install verified the current baseline. The layer resolver, build commands, configuration migration, and pilot variants are still to build. The user wants to configure launches through an agentlaunch TUI. The proposal pairs the TUI with equivalent CLI operations and a shared agentenv resolution result. The handoff includes a sample launch screen, capability inspection, and the remaining launcher decisions. [Agentlaunch handoff](../../agentlaunch-variants.md) · [Implementation to-do list](../../../ROADMAP.md)
+The design and three-harness inventory are committed in `33fc54f`. The read-only resolver now ships with the launcher and a bundled JSON catalog. Agentlaunch can use the checked-in responses for its TUI. The next agentenv milestone is building a Docker image from a resolution and checking its installed capabilities. Configuration migration, sandbox packaging, and native variant installation are pending. [Resolver contract](../../variant-resolver.md) · [Agentlaunch handoff](../../agentlaunch-variants.md) · [Implementation to-do list](../../../ROADMAP.md)
 
-The working direction is a first-party catalog in this repo, with an external catalog exercised by a downstream test. Agentenv owns portable recipes for Docker, Docker Sandboxes, and native hosts. The proposal gives fresh installs the base environment. Whether recognized existing installs should retain their developer features on upgrade is still open. The maintainer routing rule belongs in the root `AGENTS.md` after the implementation is verified. [Migration inventory and pilot checks](../../layer-pilots.md)
+The working direction is a first-party catalog in this repo, with an external catalog exercised by a downstream test. Agentenv owns portable recipes for Docker, Docker Sandboxes, and native hosts. The proposal gives fresh installs the base environment. Whether recognized existing installs should retain their developer features on upgrade is still open. The root `AGENTS.md` now directs maintainers to identify the consuming layers and ask when ownership is ambiguous. [Migration inventory and pilot checks](../../layer-pilots.md)
 
 ## What a user can build
 
@@ -18,7 +18,7 @@ The selected approach gives each variant one parent and any number of layers. Do
 
 ## Catalog and resolution
 
-The base is the only root. Keep named variants in `variants/<name>.yaml` and layer sources under `layers/<name>/`. Use stable IDs across target platforms and harnesses. These two variant files define a parent and its child.
+The base is the only root. The resolver's first release keeps variant and layer declarations in a single JSON catalog. The proposed payload layout puts named variants in `variants/<name>.yaml` and layer sources under `layers/<name>/`. Use stable IDs across target platforms and harnesses. These examples show a parent and its child.
 
 ```yaml
 # variants/development.yaml

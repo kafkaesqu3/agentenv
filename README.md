@@ -42,6 +42,19 @@ These files follow the same replacement-and-backup policy as other baseline asse
 This applies to native installations and Docker images. Existing installations or
 persistent configuration volumes need a configuration-only run to receive it.
 
+## Preview an environment for agentlaunch
+
+```sh
+agentenv variant resolve --variant development --layer scraping --harness codex --target docker --json
+```
+
+The offline resolver explains which layers and capabilities a recipe selects. Repeat
+`--variant` or `--layer` to combine selections. Use `--target docker`, `sbx`, or
+`host` and select a harness with `--harness`. From a checkout use
+`./tools/agentenv`. A config-only install deploys the command and bundled catalog.
+This release previews recipes. Building variant images and inspecting active
+sessions are tracked on the roadmap. [Resolver contract and sample responses](docs/variant-resolver.md)
+
 ## Select MCP tools for one launch
 
 The installers provide `agentenv mcp` and the shared `mcpjungle` discovery skill.

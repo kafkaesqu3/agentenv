@@ -27,6 +27,8 @@ docker run --rm "$image" bash -ec '
   claude-yolo --help >/dev/null
   codex-yolo --help >/dev/null
   agentenv mcp --help >/dev/null
+  agentenv variant resolve --variant development --layer scraping --harness codex --target docker --json |
+    jq -e ".layers | any(.id == \"browsing\")" >/dev/null
   test -f "$HOME/.agents/skills/mcpjungle/SKILL.md"
   test -f "$HOME/.claude/skills/mcpjungle/SKILL.md"
   cc-switch --show | grep -Fq "opus    (built-in default)"

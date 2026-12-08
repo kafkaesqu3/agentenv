@@ -51,6 +51,8 @@ agentlaunch launch opencode --host --variant research-dev
 
 ## Where the two projects meet
 
+Agentlaunch can now use `agentenv variant resolve --json` for the selection preview. The checked-in success and conflict responses are fixtures for the TUI. Build, install-record, and runtime inspection interfaces remain future work. [Resolver contract](variant-resolver.md)
+
 **Agentlaunch** collects the selection and target, asks agentenv to resolve it, and launches the resulting environment with the requested harness and provider profile. Offer a way to preview the effective layers and their origins before building. Include the resolved environment identity when choosing a cached image or persistent sandbox. Reordering equivalent flags should reuse the environment. Requesting a materially different selection should preserve the earlier workspace and select a compatible environment.
 
 **Agentenv** owns the catalog, dependency resolution, configuration, and provisioning. The proposed interface takes the catalog revision, selected variant names, extra layer IDs, target, and harness. It returns the effective parent, ordered layers with versions and settings, a stable identity, and the artifact reference or native provisioning status when available. Surface a conflict with both sources before any build or install. An immutable Docker parent digest, sandbox workload and mixins, or native installer can satisfy the same selection for its respective target.

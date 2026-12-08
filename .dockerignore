@@ -6,6 +6,9 @@
 !lib/
 !lib/*.mjs
 !lib/install.sh
+!lib/agentenv/
+!lib/agentenv/variants.py
+!lib/agentenv/catalog.json
 !lib/statusline/
 !lib/statusline/*.mjs
 !lib/statusline/*.tsx

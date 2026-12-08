@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "error": {
+    "code": "setting_conflict",
+    "message": "Conflicting values for browsing.locale: uk-web=\"en-GB\", us-web=\"en-US\"",
+    "sources": [
+      "uk-web",
+      "us-web"
+    ]
+  }
+}

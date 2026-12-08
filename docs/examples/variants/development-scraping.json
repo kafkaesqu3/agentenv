@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "target": "docker",
+  "harness": "codex",
+  "layers": [
+    {
+      "id": "base",
+      "version": "1",
+      "settings": {},
+      "origins": [
+        "variant:base"
+      ]
+    },
+    {
+      "id": "browsing",
+      "version": "1",
+      "settings": {},
+      "origins": [
+        "required-by:scraping"
+      ]
+    },
+    {
+      "id": "code-review",
+      "version": "1",
+      "settings": {},
+      "origins": [
+        "variant:development"
+      ]
+    },
+    {
+      "id": "developer",
+      "version": "1",
+      "settings": {},
+      "origins": [
+        "variant:development"
+      ]
+    },
+    {
+      "id": "scraping",
+      "version": "1",
+      "settings": {},
+      "origins": [
+        "explicit"
+      ]
+    }
+  ],
+  "capabilities": {
+    "software": [
+      {
+        "id": "chromium",
+        "layers": [
+          "browsing"
+        ]
+      }
+    ],
+    "plugins": [
+      {
+        "id": "superpowers@superpowers-dev",
+        "layers": [
+          "developer"
+        ]
+      }
+    ],
+    "skills": [
+      {
+        "id": "mcpjungle",
+        "layers": [
+          "base"
+        ]
+      },
+      {
+        "id": "scraping",
+        "layers": [
+          "scraping"
+        ]
+      }
+    ],
+    "mcpGroups": [
+      {
+        "id": "browsing",
+        "layers": [
+          "browsing"
+        ]
+      },
+      {
+        "id": "firecrawl",
+        "layers": [
+          "scraping"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "codex review",
+        "layers": [
+          "base"
+        ]
+      }
+    ]
+  },
+  "environmentId": "sha256:d58c5647ba544c41e04a70c501986e73145cc49fb464a459f92b7e01ee243685",
+  "variantParents": {
+    "base": null,
+    "development": "base"
+  },
+  "artifact": {
+    "kind": "docker-image",
+    "availability": "unchecked",
+    "reference": "agentenv-variant:d58c5647ba544c41e04a70c501986e73145cc49fb464a459f92b7e01ee243685"
+  }
+}
