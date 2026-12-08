@@ -3,6 +3,11 @@ schemaVersion: "3"
 kind: workload
 displayName: agentenv
 description: A shared shell with Claude Code, Codex and OpenCode.
+args:
+  target:
+    default: sbx
+    enum: [sbx]
+    buildArg: AGENTENV_BUILD_TARGET
 dockerfile: ./Dockerfile
 capabilities:
   - type: com.docker.sandbox/sbx@1

@@ -1,9 +1,11 @@
-"""Resolve a local agentenv recipe. No build, installation or runtime inspection."""
+"""Resolve a local recipe, build its artifact, or read a guest's install record."""
 import argparse
 from collections import defaultdict
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 
 HARNESSES = ('claude', 'codex', 'opencode')
@@ -212,18 +214,104 @@ def resolve(catalog, variants, extra_layers, harness, target):
     return plan
 
 
+def source_directory(explicit=None):
+    if explicit is not None:
+        source = explicit
+    else:
+        locator = CATALOG.with_name('source.json')
+        if locator.is_file():
+            location = json.loads(locator.read_text(encoding='utf-8'))
+            if not isinstance(location, str) or not Path(location).is_absolute():
+                raise ValueError(f'Invalid kit source in {locator}')
+            source = Path(location)
+        else:
+            source = Path(__file__).resolve().parents[2]
+    return source.resolve()
+
+
+def kit_source(explicit):
+    source = source_directory(explicit)
+    if not all((source / name).is_file() for name in ('Dockerfile', 'spec.yaml', '.dockerignore')):
+        raise ResolutionError('source_unavailable',
+                              f'Kit sources unavailable in {source}. Supply --source /path/to/agentenv.')
+    return source
+
+
+def selected_plan(args):
+    catalog = read_catalog(args.catalog)
+    plan = resolve(catalog, args.variant, args.layer, args.harness, args.target)
+    building = args.action == 'build'
+    if building and args.target == 'host':
+        raise ResolutionError('unsupported_target', 'Build supports docker and sbx.')
+    if not building and args.target != 'sbx':
+        return plan
+    # Custom catalogs remain usable for offline previews. Provisioning requires
+    # matching payloads from the kit source tree.
+    try:
+        source = kit_source(args.source)
+        if catalog != read_catalog(source / 'lib/agentenv/catalog.json'):
+            raise ResolutionError('unsupported_catalog',
+                                  'The selected catalog differs from the build source catalog.')
+    except ResolutionError as error:
+        if building or args.source is not None:
+            raise
+        plan['artifact'].update(reference=None, availability=error.detail['code'])
+        return plan
+    # The launcher uses isolated Python (-I); import only from its own lib directory.
+    sys.path.insert(0, str(CATALOG.parent))
+    import artifacts
+    try:
+        plan['artifact'] = artifacts.build(plan, source) if building else artifacts.artifact_for(plan, source)
+    except (OSError, ValueError) as error:
+        raise ResolutionError('artifact_error', str(error)) from error
+    return plan
+
+
+def installed_plan(verify):
+    state = os.environ.get('AGENTENV_STATE_DIR') or Path.home() / '.local/state/agentenv'
+    record = Path(state) / 'installed-selection.json'
+    if not record.is_file():
+        raise ResolutionError('not_installed', f'No installed selection record at {record}')
+    try:
+        result = obj(json.loads(record.read_text(encoding='utf-8')), 'installed selection')
+        if (result.get('schemaVersion') != 1 or result.get('target') not in ('docker', 'sbx')
+                or result.get('harness') not in HARNESSES or not isinstance(result.get('layers'), list)
+                or not isinstance(result.get('environmentId'), str) or not isinstance(result.get('installed'), dict)):
+            raise ValueError('Missing or invalid selection fields')
+        for layer in result['layers']:
+            if not isinstance(layer, dict) or not isinstance(layer.get('id'), str):
+                raise ValueError('Invalid installed layer')
+    except (ValueError, OSError) as error:
+        raise ResolutionError('invalid_record', f'Invalid installed selection at {record}: {error}') from error
+    if verify:
+        verifier = source_directory() / 'docker/provision.py'
+        check = subprocess.run([sys.executable, '-I', str(verifier), 'verify'], capture_output=True, text=True)
+        if check.returncode:
+            raise ResolutionError('verification_failed', check.stderr.strip() or 'Guest verification failed')
+        return json.loads(check.stdout)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(prog='agentenv variant')
-    command = parser.add_subparsers(required=True).add_parser('resolve', help='preview a layer selection')
-    command.add_argument('--variant', action='append', default=[], metavar='NAME')
-    command.add_argument('--layer', action='append', default=[], metavar='ID')
-    command.add_argument('--harness', required=True, choices=HARNESSES)
-    command.add_argument('--target', required=True, choices=('docker', 'sbx', 'host'))
-    command.add_argument('--catalog', type=Path, default=CATALOG, metavar='FILE')
-    command.add_argument('--json', action='store_true', help='emit the versioned agentlaunch protocol')
+    commands = parser.add_subparsers(dest='action', required=True)
+    for action, help_text in [('resolve', 'preview a layer selection'),
+                              ('build', 'build a Docker image or prepare a local sbx workload kit')]:
+        command = commands.add_parser(action, help=help_text)
+        selectors = ('--variant', '--from') if action == 'build' else ('--variant',)
+        command.add_argument(*selectors, action='append', default=[], metavar='NAME')
+        command.add_argument('--layer', action='append', default=[], metavar='ID')
+        command.add_argument('--harness', required=True, choices=HARNESSES)
+        command.add_argument('--target', required=True, choices=('docker', 'sbx', 'host'))
+        command.add_argument('--catalog', type=Path, default=CATALOG, metavar='FILE')
+        command.add_argument('--source', type=Path, metavar='DIR', help='agentenv kit source checkout')
+        command.add_argument('--json', action='store_true', help='emit the versioned agentlaunch protocol')
+    installed = commands.add_parser('installed', help='read the baked selection and inventory')
+    installed.add_argument('--json', action='store_true')
+    installed.add_argument('--verify', action='store_true', help='check the installed payloads and active config')
     args = parser.parse_args()
     try:
-        plan = resolve(read_catalog(args.catalog), args.variant, args.layer, args.harness, args.target)
+        plan = installed_plan(args.verify) if args.action == 'installed' else selected_plan(args)
     except (ValueError, OSError) as error:
         detail = (error.detail if isinstance(error, ResolutionError) else
                   {'code': 'invalid_catalog', 'message': str(error), 'sources': []})
@@ -238,7 +326,9 @@ def main():
     else:
         print(f"{plan['target']} / {plan['harness']}  {plan['environmentId']}")
         for layer in plan['layers']:
-            print(f"  {layer['id']}  ({', '.join(layer['origins'])})")
+            print(' ', layer['id'], ', '.join(layer.get('origins', [])))
+        if args.action == 'build':
+            print(plan['artifact']['reference'])
     return 0
 
 

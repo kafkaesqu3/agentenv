@@ -2,7 +2,7 @@
 
 Research snapshot for the composable layer design, 2026-12-05. A disposable `install.sh --config-only` run reproduced the current plugin declarations and shared instructions for all three agents. Local CLI help, installed plugin records and the MCPJungle catalog supplied the capability inventory. The fixture trials below are proposed acceptance tests. [Layer design](superpowers/specs/2026-12-05-composable-layers-design.md)
 
-## What the base ships today
+## Inventory before the Docker and sandbox split
 
 | Harness | Installed or configured today | Proposed owner |
 | --- | --- | --- |

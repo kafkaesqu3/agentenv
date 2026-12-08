@@ -20,9 +20,9 @@ Read one JSON document from standard output. Exit 0 returns the plan. Exit 1 ret
 | `layers` | Effective layers in deterministic dependency order. Each has an ID, recipe version, effective settings, and origins. `explicit` means a layer flag, `variant:NAME` identifies a recipe that added it, and `required-by:ID` identifies a direct dependency edge. |
 | `capabilities` | Software, plugins, skills, optional session MCP groups, and commands declared for this harness. Each capability lists its contributing layers. MCP group selection at launch remains a separate operation. |
 | `environmentId` | SHA-256 of the protocol version, harness, target, ordered layer IDs, recipe versions, settings, and effective capabilities. Flag order, duplicate selectors, the names of equivalent variants, and provenance do not affect the ID. |
-| `artifact` | The Docker target supplies a deterministic local image tag. Sandbox and host references are `null`. All targets report `availability: unchecked`. An image digest and an installed-selection record require a later provisioning step. |
+| `artifact` | The Docker target supplies a deterministic local image tag. The sbx target supplies an absolute kit directory and build ID when its sources are available. An existing validated kit reports `ready`. New sbx selections and all Docker previews report `unchecked`. Host previews have a null reference. |
 
-Use the environment ID to compare harness-specific previews. Reusing a built artifact will also require checking its pinned parent and installed inventory. Host previews do not probe OS package availability.
+Use the environment ID to compare harness-specific previews. Use the build ID to tell whether two artifacts used the same build inputs. Host previews do not probe OS package availability.
 
 ## Catalog and conflicts
 
@@ -37,4 +37,29 @@ A child overrides inherited settings through `configure.<layer>.<key>`. Combinin
   --variant uk-web --variant us-web --harness codex --target docker --json
 ```
 
-The first-party catalog describes the layer split under development. The existing installers still apply their current baseline plugins and instructions. [Migration and pilot checks](layer-pilots.md)
+## Building and inspection
+
+```sh
+agentenv variant build --variant development --layer scraping --harness codex --target sbx --json
+agentenv build --from development --layer scraping --harness codex --target docker --json
+agentenv variant installed --json
+agentenv variant installed --verify --json
+```
+
+`build` accepts the same repeated selectors as `resolve`. Both return the plan. On success `build` also sets `artifact.availability` to `ready`. Read stdout as JSON and send stderr to the build log.
+
+| Target | Meaning of a ready artifact | Use from the launcher |
+| --- | --- | --- |
+| `sbx` | `reference` is a complete local v3 workload kit. Agentenv checks the source tree before reuse. | Pass the directory as the primary workload to `sbx create`, or set `AGENTLAUNCH_KIT` for the launch. The host sandbox builder builds the image on creation. |
+| `docker` | `reference` is a local tag and `imageId` is the inspected Docker image ID. A matching environment label and build label allow reuse. | Launch the returned `imageId` to use the exact image from this build. |
+| `host` | Native selection is preview-only. A build request exits 1 with `unsupported_target`. | Existing native installs keep their development configuration. |
+
+The build ID hashes the effective selection and packaged inputs, including the Dockerfile and its pinned parent. Changing an installer produces a new kit directory even when the logical environment ID stays the same. Upstream packages fetched at build time follow the installer versions, which include latest releases. `buildId` identifies the recipe inputs. Docker's `imageId` identifies the realized image.
+
+Local kits live under `$XDG_CACHE_HOME/agentenv/kits/` (by default `~/.cache/agentenv/kits/`). Kit preparation writes into a temporary directory, then publishes the complete directory by rename. Changed files in an existing kit cause `artifact_error`. Keep the kit directory available for agentlaunch to reopen the sandbox by its default name.
+
+A plain `docker build .` or the repository's root workload kit installs the shared base for all three harnesses. Its build record uses Codex as the reference harness. Use `variant build --harness ...` for the inventory of a specific harness.
+
+A native config-only install records the source checkout location. Supply `--source /path/to/agentenv` if the checkout moves. A missing checkout or different catalog leaves the sbx preview usable with a null reference and availability `source_unavailable` or `unsupported_catalog`. An explicit build requires the matching source catalog and payloads.
+
+Inside a variant image, `installed` reads the build's verified record from `$AGENTENV_STATE_DIR/installed-selection.json` (normally `~/.local/state/agentenv/`). The record describes the effective layers and selected harness. Equivalent named recipes share this record. `--verify` checks the current files, plugin declarations and payloads, commands, and software against that record, including configuration visible through mounts. Drift returns exit 1 with `verification_failed`. Session MCP groups remain available for explicit enrollment. [Layer inventory and pilot checks](layer-pilots.md)

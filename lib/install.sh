@@ -3,27 +3,46 @@
 set -euo pipefail
 agentenv_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
-# Fetch the plugins declared in each agent's baseline config. Needs the network, so it
-# runs at build time only; --config-only keeps the declarations but fetches nothing.
-install_plugins() {
-  local agent=$1 binary=$2 plugin
+# Native installs keep the original development baseline. Image installs use the
+# same baked selection for fetching and config-only rendering.
+plugin_selection() {
+  local agent=$1
+  if [[ -e "$agentenv_root/image-selection.json" || -L "$agentenv_root/image-selection.json" ]]; then
+    python3 -I "$agentenv_root/docker/provision.py" plugins "$agent"
+    return
+  fi
   case "$agent" in
-    claude)
-      "$binary" plugin marketplace add anthropics/claude-plugins-official
-      "$binary" plugin marketplace add obra/superpowers-marketplace
-      for plugin in superpowers@superpowers-marketplace frontend-design@claude-plugins-official \
-        code-review@claude-plugins-official code-simplifier@claude-plugins-official; do
-        "$binary" plugin install "$plugin"
-      done
-      ;;
-    codex)
-      "$binary" plugin marketplace add obra/superpowers
-      "$binary" plugin add superpowers@superpowers-dev
-      ;;
-    opencode)
-      "$binary" plugin add superpowers@git+https://github.com/obra/superpowers.git
-      ;;
+    claude) printf '%s\n' superpowers@superpowers-marketplace frontend-design@claude-plugins-official \
+                    code-review@claude-plugins-official code-simplifier@claude-plugins-official ;;
+    codex) echo superpowers@superpowers-dev ;;
+    opencode) echo superpowers@git+https://github.com/obra/superpowers.git ;;
   esac
+}
+
+install_plugins() {
+  local agent=$1 binary=$2 selected=$3 plugin repo markets=' '
+  while IFS= read -r plugin; do
+    [[ -n "$plugin" ]] || continue
+    case "$agent" in
+      claude)
+        case "${plugin#*@}" in
+          claude-plugins-official) repo=anthropics/claude-plugins-official ;;
+          superpowers-marketplace) repo=obra/superpowers-marketplace ;;
+          *) echo "Unknown Claude plugin marketplace for $plugin" >&2; return 1 ;;
+        esac
+        if [[ "$markets" != *" $repo "* ]]; then
+          "$binary" plugin marketplace add "$repo"
+          markets+="$repo "
+        fi
+        "$binary" plugin install "$plugin"
+        ;;
+      codex)
+        "$binary" plugin marketplace add obra/superpowers
+        "$binary" plugin add "$plugin"
+        ;;
+      opencode) "$binary" plugin add "$plugin" ;;
+    esac
+  done <<< "$selected"
 }
 
 npm_install_works() (
@@ -83,7 +102,14 @@ ensure_linux_npm() {
 
 install_agent() {
   local agent=$1 config_only=false arg package prefix binary scratch
+  local selected
   shift
+  if [[ $# == 1 && "$1" == --image-plugins-only ]]; then
+    [[ -f "$agentenv_root/image-selection.json" ]] || { echo 'Missing image selection.' >&2; return 2; }
+    selected=$(plugin_selection "$agent")
+    install_plugins "$agent" "$HOME/.local/bin/$agent" "$selected"
+    return
+  fi
   for arg in "$@"; do
     case "$arg" in
       --config-only) config_only=true ;;
@@ -95,6 +121,7 @@ install_agent() {
   node -e 'if (Number(process.versions.node.split(".")[0]) < 22) { console.error("Node.js 22+ is required"); process.exit(1); }'
   prefix=''
   if [[ "$config_only" == false ]]; then
+    selected=$(plugin_selection "$agent")
     case "$agent" in
       claude)
         command -v curl >/dev/null || { echo 'curl is required.' >&2; return 1; }
@@ -125,6 +152,6 @@ install_agent() {
   fi
   node "$agentenv_root/lib/configure.mjs" "$agent" --bin "$prefix"
   # After configure: it rewrites the config files that declare the plugins.
-  [[ "$config_only" == true ]] || install_plugins "$agent" "$binary"
+  [[ "$config_only" == true ]] || install_plugins "$agent" "$binary" "$selected"
   echo "$agent baseline installed. Open a new shell to load PATH and environment changes."
 }

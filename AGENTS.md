@@ -9,6 +9,8 @@ This repository is responsible for the following:
 
 Future environments share the base. Keep base installs, hooks, skills, and instructions useful across all workflows. For a new tool, plugin, skill, MCP, prompt, or configuration change, identify its consuming layers in the [catalog](lib/agentenv/catalog.json). Put shared prerequisites in a reusable layer. When ownership is ambiguous, name the plausible layers and ask which should receive the change.
 
+When a layer's payload changes, update its catalog version and the files packaged by `.dockerignore`. Verify the selected harness with `agentenv variant installed --verify --json` and check that a base-only build still has the intended inventory.
+
 When finished, commit verified changes belonging to the task without asking for
 separate confirmation. Leave unrelated user changes untouched, do not create empty
 commits, and do not push unless requested. Report the commit hash or any blocker.

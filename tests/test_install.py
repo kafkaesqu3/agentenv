@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class InstallTests(unittest.TestCase):
     def test_shared_completion_instructions_are_installed_for_all_agents(self):
         self.run_install('--all', '--config-only')
-        expected = (ROOT / 'instructions/AGENTS.md').read_text()
+        expected = ((ROOT / 'instructions/AGENTS.md').read_text() + '\n'
+                    + (ROOT / 'instructions/developer.md').read_text())
         for relative in ('claude/AGENTS.md', 'codex/AGENTS.md', 'config/opencode/AGENTS.md'):
             self.assertEqual((self.home / relative).read_text(), expected)
         self.assertEqual((self.home / 'claude/CLAUDE.md').read_text(), '@AGENTS.md\n')

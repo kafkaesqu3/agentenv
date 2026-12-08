@@ -2,10 +2,12 @@
 
 ## Composable environments
 
-- [ ] Design the agentlaunch TUI for configuring a launch, combining layers and variants, inspecting effective skills, plugins, and session MCPs, and saving a variant. Use the same agentenv resolver for the TUI and CLI. Settle where saved recipes live and what happens when provisioning is needed. [Launcher handoff](docs/agentlaunch-variants.md)
+- [ ] On a sandbox-capable host, launch Codex development plus scraping from the finished agentlaunch TUI. Compare the guest's verified inventory to the preview, reopen it, then select base and check that it opens a distinct VM. [Launcher handoff](docs/agentlaunch-variants.md)
 - [ ] Settle the upgrade default for existing installs. The proposed migration preserves their current developer features. [Design checkpoint](docs/superpowers/specs/2026-12-05-composable-layers-design.md)
 - [x] Ship the first-party catalog, read-only resolver, and success and conflict fixtures for agentlaunch. [Resolver contract](docs/variant-resolver.md)
-- [ ] Build a Docker image from a resolution, record the installed selection, and compare the built inventory with the preview.
-- [ ] Split today's developer plugins and instructions out of base. Use the same resolved selection for plugin installation, config-only refresh, and updates across Claude Code, Codex, and OpenCode. [Migration inventory](docs/layer-pilots.md)
+- [x] Prepare and validate content-addressed local sbx workload kit sources. Expose build, artifact reuse, and guest inventory checks to agentlaunch. [Build contract](docs/variant-resolver.md)
+- [x] Split developer plugins and instructions out of the Docker and sandbox base. Use the baked selection for image provisioning and offline config refresh for all three harnesses.
+- [ ] Run live Docker builds for base and development on a host with a daemon. Compare the selected harness's installed inventory against the preview, run the container smoke test, and check reuse on a second build.
+- [ ] Add native variant selection and upgrade handling to the Bash and PowerShell installers and updaters. [Migration inventory](docs/layer-pilots.md)
 - [ ] Build and exercise browsing + developer and scraping + research + developer on plain Docker, a Docker Sandbox, and a native Debian host. Verify selection reuse, refresh of a persistent volume, and a downstream recipe pinned to a released parent.
 - [x] Add layer ownership and routing guidance to the repository instructions.
