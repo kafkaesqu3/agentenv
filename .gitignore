@@ -5,4 +5,4 @@ __pycache__/
 .validation/
 .DS_Store
 
-.claude/autoharness/
+.claude/
