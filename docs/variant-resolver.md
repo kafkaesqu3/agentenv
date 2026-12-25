@@ -56,7 +56,7 @@ agentenv variant installed --verify --json
 
 The build ID hashes the effective selection and packaged inputs, including the Dockerfile and its pinned parent. Changing an installer produces a new kit directory even when the logical environment ID stays the same. Upstream packages fetched at build time follow the installer versions, which include latest releases. `buildId` identifies the recipe inputs. Docker's `imageId` identifies the realized image.
 
-Local kits live under `$XDG_CACHE_HOME/agentenv/kits/` (by default `~/.cache/agentenv/kits/`). Kit preparation writes into a temporary directory, then publishes the complete directory by rename. Changed files in an existing kit cause `artifact_error`. Keep the kit directory available for agentlaunch to reopen the sandbox by its default name.
+Local kits live under `$XDG_CACHE_HOME/agentenv/kits/` (by default `~/.cache/agentenv/kits/`), at `<environment-id>/<build-id>/shell`. sbx takes the agent name from the last path component, so it must be `shell`. Kit preparation writes into a temporary directory, then publishes the complete directory by rename. Changed files in an existing kit cause `artifact_error`. Keep the kit directory available for agentlaunch to reopen the sandbox by its default name.
 
 A plain `docker build .` or the repository's root workload kit installs the shared base for all three harnesses. Its build record uses Codex as the reference harness. Use `variant build --harness ...` for the inventory of a specific harness.
 

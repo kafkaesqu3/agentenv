@@ -136,6 +136,8 @@ class ArtifactTests(unittest.TestCase):
             builds = list(pool.map(lambda _: artifacts.build(plan, self.source), range(16)))
         self.assertTrue(all(item == builds[0] for item in builds))
         directory = Path(builds[0]['reference'])
+        # sbx names the agent after the kit directory and only accepts built-in names.
+        self.assertEqual(directory.name, 'shell')
         self.assertEqual(list(directory.parent.iterdir()), [directory])
         self.assertEqual(artifacts.artifact_for(plan, self.source), builds[0])
 

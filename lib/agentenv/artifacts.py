@@ -158,7 +158,9 @@ def kit_path(environment_id, build_id):
     cache = Path(os.environ.get('XDG_CACHE_HOME') or (Path.home() / '.cache'))
     if not cache.is_absolute():
         raise ValueError('XDG_CACHE_HOME must be an absolute directory')
-    return cache / 'agentenv' / 'kits' / environment_id.split(':')[1] / build_id.split(':')[1]
+    # sbx takes the agent name from the last path component and accepts only built-in names.
+    build = cache / 'agentenv' / 'kits' / environment_id.split(':')[1] / build_id.split(':')[1]
+    return build / 'shell'
 
 
 def inspect_image(tag, environment_id, build_id):
