@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "layers": {
+    "base": {
+      "version": "4",
+      "capabilities": {
+        "claude": {"plugins": ["superpowers@superpowers-marketplace"]},
+        "codex": {"commands": ["codex review"], "plugins": ["superpowers@superpowers-dev"]},
+        "opencode": {"plugins": ["statusline-plugin", "superpowers@git+https://github.com/obra/superpowers.git"]}
+      }
+    },
+    "developer": {
+      "version": "3",
+      "capabilities": {
+        "claude": {"plugins": ["frontend-design@claude-plugins-official", "code-simplifier@claude-plugins-official", "code-review@claude-plugins-official"]}
+      }
+    },
+    "browsing": {
+      "version": "2",
+      "capabilities": {
+        "shared": {"software": ["chromium"], "skills": ["mcpjungle", "scraping"], "mcpGroups": ["browsing", "firecrawl"]}
+      }
+    },
+    "docker": {
+      "version": "1",
+      "capabilities": {
+        "shared": {"software": ["docker"]}
+      }
+    },
+    "research": {
+      "version": "1",
+      "capabilities": {
+        "shared": {"skills": ["mcpjungle", "research"], "mcpGroups": ["research"]}
+      }
+    }
+  },
+  "variants": {
+    "base": {"add": ["base"]},
+    "development": {"extends": "base", "add": ["developer"]},
+    "web-research": {"extends": "base", "add": ["browsing", "research"]},
+    "research-dev": {"extends": "development", "add": ["browsing", "research"]}
+  }
+}

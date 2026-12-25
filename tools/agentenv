@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select MCPJungle tools for a single agent process."""
+"""Select MCPJungle tools or resolve and build a composable agent environment."""
 import argparse
 import json
 import os
@@ -124,7 +124,14 @@ def launch(command):
 
 def main():
     parser = argparse.ArgumentParser(prog='agentenv')
-    mcp = parser.add_subparsers(required=True).add_parser('mcp', help='discover or select MCPJungle groups')
+    topics = parser.add_subparsers(required=True)
+    topics.add_parser('variant', help='resolve, build, or inspect a variant')
+    topics.add_parser('build', help='build a Docker variant or prepare a sandbox kit')
+    if sys.argv[1:2] in (['variant'], ['build']):
+        script = Path(__file__).resolve().parents[1] / 'lib' / 'agentenv' / 'variants.py'
+        args = sys.argv[2:] if sys.argv[1] == 'variant' else sys.argv[1:]
+        return subprocess.call([sys.executable, '-IB', str(script), *args])
+    mcp = topics.add_parser('mcp', help='discover or select MCPJungle groups')
     actions = mcp.add_subparsers(dest='action', required=True)
     actions.add_parser('list', help='list groups with counts and descriptions')
     actions.add_parser('show', help='inspect tools in one group').add_argument('name')

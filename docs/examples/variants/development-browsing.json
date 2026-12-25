@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "target": "docker",
+  "harness": "codex",
+  "layers": [
+    {
+      "id": "base",
+      "version": "4",
+      "settings": {},
+      "origins": [
+        "variant:base"
+      ]
+    },
+    {
+      "id": "browsing",
+      "version": "2",
+      "settings": {},
+      "origins": [
+        "explicit"
+      ]
+    },
+    {
+      "id": "developer",
+      "version": "3",
+      "settings": {},
+      "origins": [
+        "variant:development"
+      ]
+    }
+  ],
+  "capabilities": {
+    "software": [
+      {
+        "id": "chromium",
+        "layers": [
+          "browsing"
+        ]
+      }
+    ],
+    "plugins": [
+      {
+        "id": "superpowers@superpowers-dev",
+        "layers": [
+          "base"
+        ]
+      }
+    ],
+    "skills": [
+      {
+        "id": "mcpjungle",
+        "layers": [
+          "browsing"
+        ]
+      },
+      {
+        "id": "scraping",
+        "layers": [
+          "browsing"
+        ]
+      }
+    ],
+    "mcpGroups": [
+      {
+        "id": "browsing",
+        "layers": [
+          "browsing"
+        ]
+      },
+      {
+        "id": "firecrawl",
+        "layers": [
+          "browsing"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "codex review",
+        "layers": [
+          "base"
+        ]
+      }
+    ]
+  },
+  "environmentId": "sha256:6f874d95ddbd4d83d103f0dcc44247f1f2ac3d251497549f98a39de3cb1ef466",
+  "variantParents": {
+    "base": null,
+    "development": "base"
+  },
+  "artifact": {
+    "kind": "docker-image",
+    "availability": "unchecked",
+    "reference": "agentenv-variant:6f874d95ddbd4d83d103f0dcc44247f1f2ac3d251497549f98a39de3cb1ef466"
+  }
+}

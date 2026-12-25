@@ -1,50 +1,54 @@
 # agentenv
 
-Bare agent installation and environment configuration for a shared golden image.
-Includes Claude Code, Codex, and OpenCode with a local OpenCode status display
-extension and a small set of plugins (below). MCPJungle tools are available
-on request. The baseline leaves MCP servers, hooks, model selections, provider
-endpoints, and task-specific workflows unconfigured. Claude's
-model tiers can be reassigned with `cc-switch` (see [Claude model tiers](#claude-model-tiers)).
+Agentenv installs and configures Claude Code, Codex, and OpenCode for Docker images, Docker Sandboxes, and native hosts. Docker and sandbox builds can add task-specific layers to a shared base.
 
-## Plugins
+## Features
 
-| Plugin | Claude Code | Codex | OpenCode |
-|---|---|---|---|
-| superpowers (`obra/superpowers`) | yes | yes | yes |
-| frontend-design, code-review, code-simplifier (`anthropics/claude-plugins-official`) | yes | no | no |
+- Combine named variants and layers and preview the effective plugins, skills, commands, software, and optional MCP groups for one harness.
+- Build a local Docker image or prepare a local v3 workload kit for agentlaunch.
+- Read the installed selection and check its payloads inside the resulting environment.
+- Select MCP groups per session; the browsing and research layers add the MCPJungle discovery skill.
 
-Plugin systems differ per agent. Claude Code and Codex use marketplaces
-(`claude plugin install`, `codex plugin add`); OpenCode lists plugin packages
-in `opencode.json`. Superpowers publishes native packages for all three. The
-other three are Claude-format (a skill, a slash command, a subagent), so they
-are Claude-only.
+## Launch a sandbox variant
 
-Each agent's baseline config declares its plugins, so `--config-only` keeps them
-enabled. A full install (`install.sh`, Docker build) also fetches them, which
-keeps launch offline and fast. A `--config-only` run on a volume that never
-received the fetch declares plugins without downloading them; rerun a full
-install to fetch. OpenCode keeps its plugin in `~/.cache/opencode`, which the
-Docker build preserves.
+On the **launcher host**, run the following from the project you want mounted. Put the variant-capable agentenv checkout first on PATH so the TUI and CLI find the same executable.
 
-The Claude config step also merges `hasCompletedOnboarding: true` into
-`~/.claude.json` (`$CLAUDE_CONFIG_DIR/.claude.json` when set) to skip first-run
-onboarding, preserving other keys and leaving an unparseable file untouched.
+```sh
+export PATH="/absolute/path/to/agentenv/tools:$PATH"
+kit=$(agentenv variant build --variant development --layer browsing \
+  --harness codex --target sbx --json | jq -er '.artifact.reference') &&
+  AGENTLAUNCH_KIT="$kit" agentlaunch launch codex --sbx
+```
 
-Shared completion instructions in `instructions/AGENTS.md` tell agents to commit
-verified task changes automatically when working inside a Git repository, leave
-unrelated changes untouched, and report the commit hash or a blocker. They do not
-authorize pushing or creating a repository. The installers deploy this file as
-`AGENTS.md` in each agent's configuration directory. Claude's `CLAUDE.md` contains
-only `@AGENTS.md`, importing the canonical file rather than duplicating it;
-OpenCode also references `AGENTS.md` explicitly in its instruction list.
-These files follow the same replacement-and-backup policy as other baseline assets.
-This applies to native installations and Docker images. Existing installations or
-persistent configuration volumes need a configuration-only run to receive it.
+Kit preparation works offline. Agentlaunch supplies the resulting directory to `sbx create`. The first creation builds the image and fetches its dependencies. The default sandbox name includes the kit path, so repeating the selection can reopen the same VM. A native config-only install also deploys the `agentenv` command and records its source checkout. [Agentlaunch handoff](docs/agentlaunch-variants.md)
+
+For a plain Docker image, change the target and run the image directly. The same flags work with `variant resolve` for an offline preview.
+
+```sh
+image=$(agentenv variant build --variant development --layer browsing \
+  --harness codex --target docker --json | jq -er '.artifact.imageId') &&
+  docker run --rm "$image" agentenv variant installed --verify --json
+```
+
+## Layer configuration
+
+The image base includes all three harnesses, their status displays, shared instructions, and the `agentenv mcp` command. Base also includes Superpowers for all three harnesses. `development` adds the `developer` layer. The selected harness receives its plugins, skills, and instruction fragments. Image-wide software such as Chromium is shared. [Variants and layers](docs/variants.md) · [Resolver protocol](docs/variant-resolver.md)
+
+| Layer | Claude Code | Codex | OpenCode |
+| --- | --- | --- | --- |
+| Developer | frontend-design, code-simplifier, code-review, developer instructions | Developer instructions (built-in `codex review` is in base) | Developer instructions |
+| Browsing | Chromium, scraping skill | Chromium, scraping skill | Chromium, scraping skill |
+| Research | research skill | research skill | research skill |
+| Docker (`--layer docker`) | Docker Engine, buildx, compose | Same | Same |
+
+Full image builds fetch the selected plugins. An explicit `install.sh --config-only` refresh reapplies the baked configuration offline. Existing native Bash and PowerShell installs retain their development defaults. The developer instruction fragment carries the repository and commit workflow. Claude loads the rendered instructions through its `@AGENTS.md` import. [Base instructions](instructions/AGENTS.md) · [Developer instructions](instructions/developer.md)
+
+Claude's config step merges `hasCompletedOnboarding: true` into `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json` when set). It preserves other keys and leaves an unparseable file untouched. Use `cc-switch` to choose Claude model tiers.
 
 ## Select MCP tools for one launch
 
-The installers provide `agentenv mcp` and the shared `mcpjungle` discovery skill.
+The installers provide `agentenv mcp`. Native installs and the `browsing` and `research`
+layers also provide the `mcpjungle` discovery skill.
 Plain `claude`, `codex`, and `opencode` launches make no agentenv request to
 MCPJungle. List the live catalog or inspect the tools in one group on demand:
 
@@ -412,6 +416,7 @@ afterward. A later `--config-only` run leaves the mappings alone unless
 | Git/PR attribution | Empty native attribution settings | Additional developer instruction | Small attribution-only instruction file |
 | Telemetry/error/feedback | Native opt-out environment settings; feedback command disabled | Analytics and feedback disabled; all OTel exporters disabled | OTLP endpoint/headers removed by environment setup; sharing disabled |
 | Terminal history | Classic renderer; alternate screen disabled | `alternate_screen = "never"` | `OTUI_USE_ALTERNATE_SCREEN=false` in the generated environment (OpenTUI main-screen mode) |
+| Scratch and worktrees | Unchanged | Unchanged | `TMPDIR` moved to `~/.local/share/opencode/tmp` in the generated environment; native worktrees created in `<repo>/.worktrees` (`worktree.directory`) |
 | Local history | 3,650-day transcript retention | Save all history; explicit local log directory | Native local sessions and logs retained, subject to upstream log trimming |
 | Status | Colored two-line display with model, project/folder, branch, a context progress bar, estimated session cost and duration | Native footer prioritizing model/effort, context used, input/output/total tokens, project and branch | Local status extension in the default session TUI with hostname, project, branch, provider, model, effort, context used/left and native session cost |
 

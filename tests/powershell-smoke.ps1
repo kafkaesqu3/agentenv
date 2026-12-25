@@ -38,8 +38,14 @@ try {
     $env:OTEL_EXPORTER_OTLP_ENDPOINT = 'https://example.invalid'
     . $profileFile
     if ($env:OTEL_EXPORTER_OTLP_ENDPOINT) { throw 'OpenCode OTLP environment not disabled' }
+    $testBin = Join-Path $testRoot '.local/bin'
+    if (($env:PATH -split [IO.Path]::PathSeparator) -notcontains $testBin) { throw 'Installed bin directory missing from PATH' }
+    # An existing host installation may also be on PATH in this disposable-home test.
+    $env:PATH = $testBin + [IO.Path]::PathSeparator + $env:PATH
     & agentenv mcp --help | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'MCP launcher failed' }
+    $preview = & agentenv variant resolve --harness codex --target host --variant development --json | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or $preview.layers.id -notcontains 'developer') { throw 'Installed variant resolver failed' }
     if (-not (Test-Path -LiteralPath (Join-Path $env:CLAUDE_CONFIG_DIR 'skills/mcpjungle/SKILL.md'))) {
         throw 'Claude MCP discovery skill missing'
     }
