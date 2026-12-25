@@ -32,7 +32,7 @@ image=$(agentenv variant build --variant development --layer browsing \
 
 ## Layer configuration
 
-The image base includes all three harnesses, their status displays, shared instructions, and the `agentenv mcp` command. Base also includes Superpowers for all three harnesses. `development` adds the `developer` layer. The selected harness receives its plugins, skills, and instruction fragments. Image-wide software such as Chromium is shared. [Catalog and resolver protocol](docs/variant-resolver.md)
+The image base includes all three harnesses, their status displays, shared instructions, and the `agentenv mcp` command. Base also includes Superpowers for all three harnesses. `development` adds the `developer` layer. The selected harness receives its plugins, skills, and instruction fragments. Image-wide software such as Chromium is shared. [Variants and layers](docs/variants.md) · [Resolver protocol](docs/variant-resolver.md)
 
 | Layer | Claude Code | Codex | OpenCode |
 | --- | --- | --- | --- |
