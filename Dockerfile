@@ -4,7 +4,7 @@ FROM ${BASE_IMAGE} AS agentenv-base
 
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fd-find \
+    && apt-get install -y --no-install-recommends fd-find vim \
     && install -d -o agent -g agent /workspace \
     && rm -rf /var/lib/apt/lists/*
 
