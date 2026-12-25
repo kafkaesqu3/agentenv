@@ -21,6 +21,12 @@
         "shared": {"software": ["chromium"], "skills": ["mcpjungle", "scraping"], "mcpGroups": ["browsing", "firecrawl"]}
       }
     },
+    "docker": {
+      "version": "1",
+      "capabilities": {
+        "shared": {"software": ["docker"]}
+      }
+    },
     "research": {
       "version": "1",
       "capabilities": {

@@ -105,6 +105,14 @@ class ArtifactTests(unittest.TestCase):
         self.assertIn(first['buildId'], stage)
         self.assertIn(ordinary['environmentId'], stage)
 
+    def test_only_docker_selections_ask_the_sandbox_to_start_a_daemon(self):
+        label = 'LABEL com.docker.sandboxes.start-docker="true"'
+        for layers, expected in (((), False), (('docker',), True)):
+            with self.subTest(layers=layers):
+                built = artifacts.build(self.plan(layers=layers), self.source)
+                recipe = (Path(built['reference']) / 'Dockerfile').read_text()
+                self.assertEqual(label in recipe, expected)
+
     def test_source_changes_create_independent_repeatable_snapshots(self):
         plan = self.plan()
         a = artifacts.build(plan, self.source)

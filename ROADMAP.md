@@ -2,6 +2,10 @@
 
 ## Composable environments
 
+- [ ] Pin the Codex and OpenCode versions; `lib/install.sh` installs `@latest`.
+- [ ] Decide whether to flatten the base image so removing the JDK also shrinks the download.
+- [ ] agentlaunch: opt-in flag to pass Docker to `--docker` runs. [Request](docs/agentlaunch-docker.md)
+- [ ] Check that sandboxes launched through agentlaunch can still pull from Docker Hub.
 - [ ] On a sandbox-capable host, launch Codex development plus browsing from the finished agentlaunch TUI. Compare the guest's verified inventory to the preview, reopen it, then select base and check that it opens a distinct VM. [Launcher handoff](docs/agentlaunch-variants.md)
 - [ ] Settle the upgrade default for existing installs. The proposed migration preserves their current developer features. [Design checkpoint](docs/superpowers/specs/2026-12-05-composable-layers-design.md)
 - [x] Ship the first-party catalog, read-only resolver, and success and conflict fixtures for agentlaunch. [Resolver contract](docs/variant-resolver.md)

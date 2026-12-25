@@ -62,6 +62,18 @@ Covers browsing and scraping, for all harnesses.
 | Skills | `scraping`, `mcpjungle` |
 | MCP groups | `browsing`, `firecrawl` |
 
+### `docker`
+
+For all harnesses. No variant includes it; add it with `--layer docker`.
+
+| Kind | Adds |
+| --- | --- |
+| Software | Docker Engine, CLI, buildx and compose; `agent` joins the `docker` group |
+
+In a Docker Sandbox (`--target sbx`) the sandbox starts its own `dockerd`, private to that
+microVM. A `--target docker` image has the CLI but no running daemon. Do not mount the host
+socket or use `--privileged` without accepting that either one gives the agent root on the host.
+
 ### `research`
 
 For all harnesses.

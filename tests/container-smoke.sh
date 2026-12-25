@@ -47,6 +47,11 @@ HTML
     grep -Fq '<td>301</td>' <<<"$rendered"
     grep -Fq '<td>502</td>' <<<"$rendered"
   fi
+  if jq -e '.installed.software | index("docker") != null' <<<"$record" >/dev/null; then
+    id -nG | grep -qw docker
+    docker compose version
+    docker buildx version
+  fi
   claude --version
   codex --version
   claude-yolo --help >/dev/null

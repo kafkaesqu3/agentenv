@@ -30,7 +30,7 @@ class ImageProvisionTests(unittest.TestCase):
         self.env.pop('OPENCODE_CONFIG', None)
         self.calls = self.home / 'calls'
         self.record = self.home / 'state/installed-selection.json'
-        for name in ('claude', 'codex', 'opencode', 'apt-get', 'chromium'):
+        for name in ('claude', 'codex', 'opencode', 'apt-get', 'chromium', 'docker', 'usermod'):
             self.stub(name, 'echo "${0##*/} $*" >> "$HOME/calls"\n')
         # Stand in for the base plugins the image's full install has already fetched.
         self.payloads = {
@@ -230,6 +230,27 @@ class ImageProvisionTests(unittest.TestCase):
         self.assertEqual(record['installed']['software'], ['chromium'])
         self.assertEqual(record['installed']['plugins'], ['statusline-plugin', 'superpowers@git+https://github.com/obra/superpowers.git'])
         self.assertNotIn('mcpGroups', record['installed'])
+
+    def test_docker_layer_installs_engine_and_grants_the_agent_its_socket(self):
+        for target in ('docker', 'sbx'):
+            with self.subTest(target=target):
+                self.calls.unlink(missing_ok=True)
+                self.select('codex', '--layer', 'docker', target=target)
+                self.provision('system')
+                self.assertEqual(self.calls.read_text().splitlines(), [
+                    'apt-get update',
+                    'apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io '
+                    'docker-buildx-plugin docker-compose-plugin',
+                    'usermod -aG docker agent'])
+                self.provision('user')
+                self.assertEqual(json.loads(self.record.read_text())['installed']['software'], ['docker'])
+
+    def test_docker_and_browser_layers_install_both(self):
+        self.select('codex', '--layer', 'browsing', '--layer', 'docker')
+        self.provision('system')
+        calls = self.calls.read_text()
+        self.assertIn('chromium chromium-sandbox', calls)
+        self.assertIn('docker-ce ', calls)
 
     def test_verify_detects_local_config_drift_and_leaves_record_untouched(self):
         self.select('opencode')

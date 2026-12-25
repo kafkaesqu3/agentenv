@@ -39,6 +39,7 @@ The image base includes all three harnesses, their status displays, shared instr
 | Developer | frontend-design, code-simplifier, code-review, developer instructions | Developer instructions (built-in `codex review` is in base) | Developer instructions |
 | Browsing | Chromium, scraping skill | Chromium, scraping skill | Chromium, scraping skill |
 | Research | research skill | research skill | research skill |
+| Docker (`--layer docker`) | Docker Engine, buildx, compose | Same | Same |
 
 Full image builds fetch the selected plugins. An explicit `install.sh --config-only` refresh reapplies the baked configuration offline. Existing native Bash and PowerShell installs retain their development defaults. The developer instruction fragment carries the repository and commit workflow. Claude loads the rendered instructions through its `@AGENTS.md` import. [Base instructions](instructions/AGENTS.md) · [Developer instructions](instructions/developer.md)
 

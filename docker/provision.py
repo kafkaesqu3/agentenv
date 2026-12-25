@@ -9,6 +9,10 @@ import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+APT_PACKAGES = {
+    'chromium': ['chromium', 'chromium-sandbox'],
+    'docker': ['docker-ce', 'docker-ce-cli', 'containerd.io', 'docker-buildx-plugin', 'docker-compose-plugin'],
+}
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'lib/agentenv'))
 import variants
@@ -48,11 +52,13 @@ def config(plan, catalog, agent):
 def install_system(plan):
     software = ids(plan, 'software')
     if software:
-        if software != ['chromium']:
+        if not set(software) <= APT_PACKAGES.keys():
             raise ValueError(f'Unsupported image software: {software}')
         subprocess.run(['apt-get', 'update'], check=True)
-        subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends',
-                        'chromium', 'chromium-sandbox'], check=True)
+        packages = [package for name in software for package in APT_PACKAGES[name]]
+        subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends', *packages], check=True)
+    if 'docker' in software:
+        subprocess.run(['usermod', '-aG', 'docker', 'agent'], check=True)
 
 
 def config_dir(agent):

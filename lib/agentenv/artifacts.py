@@ -21,6 +21,8 @@ RUN python3 /opt/agentenv/docker/provision.py user && rm -rf /home/agent/.codex/
 """
 ENV_LABEL = 'io.agentenv.environment-id'
 BUILD_LABEL = 'io.agentenv.build-id'
+# Docker Sandboxes starts a private dockerd for images that carry this label.
+START_DOCKER_LABEL = b'LABEL com.docker.sandboxes.start-docker="true"\n'
 
 
 def source_file(root, name):
@@ -73,6 +75,8 @@ def context_for(plan, source):
     files['image-selection.json'] = (json.dumps(record, sort_keys=True, indent=2) + '\n').encode()
     files['.dockerignore'] = files['.dockerignore'].rstrip(b'\n') + b'\n!image-selection.json\n'
     files['Dockerfile'] += VARIANT_STAGE
+    if any(entry['id'] == 'docker' for entry in plan['capabilities']['software']):
+        files['Dockerfile'] += START_DOCKER_LABEL
     # Hash the generated context before inserting its own identity into the label.
     hashes = [(name, hashlib.sha256(data).hexdigest()) for name, data in sorted(files.items())]
     build_id = 'sha256:' + hashlib.sha256(json.dumps(hashes).encode()).hexdigest()
