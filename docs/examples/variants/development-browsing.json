@@ -5,7 +5,7 @@
   "layers": [
     {
       "id": "base",
-      "version": "1",
+      "version": "2",
       "settings": {},
       "origins": [
         "variant:base"
@@ -13,34 +13,18 @@
     },
     {
       "id": "browsing",
-      "version": "1",
+      "version": "2",
       "settings": {},
       "origins": [
-        "required-by:scraping"
-      ]
-    },
-    {
-      "id": "code-review",
-      "version": "1",
-      "settings": {},
-      "origins": [
-        "variant:development"
+        "explicit"
       ]
     },
     {
       "id": "developer",
-      "version": "1",
+      "version": "2",
       "settings": {},
       "origins": [
         "variant:development"
-      ]
-    },
-    {
-      "id": "scraping",
-      "version": "1",
-      "settings": {},
-      "origins": [
-        "explicit"
       ]
     }
   ],
@@ -57,7 +41,7 @@
       {
         "id": "superpowers@superpowers-dev",
         "layers": [
-          "developer"
+          "base"
         ]
       }
     ],
@@ -71,7 +55,7 @@
       {
         "id": "scraping",
         "layers": [
-          "scraping"
+          "browsing"
         ]
       }
     ],
@@ -85,7 +69,7 @@
       {
         "id": "firecrawl",
         "layers": [
-          "scraping"
+          "browsing"
         ]
       }
     ],
@@ -98,7 +82,7 @@
       }
     ]
   },
-  "environmentId": "sha256:d58c5647ba544c41e04a70c501986e73145cc49fb464a459f92b7e01ee243685",
+  "environmentId": "sha256:a097b230bc20a9be82a9bfa8ec6df36c127f89d9a43d4a325820520cfe2001a0",
   "variantParents": {
     "base": null,
     "development": "base"
@@ -106,6 +90,6 @@
   "artifact": {
     "kind": "docker-image",
     "availability": "unchecked",
-    "reference": "agentenv-variant:d58c5647ba544c41e04a70c501986e73145cc49fb464a459f92b7e01ee243685"
+    "reference": "agentenv-variant:a097b230bc20a9be82a9bfa8ec6df36c127f89d9a43d4a325820520cfe2001a0"
   }
 }

@@ -2,38 +2,24 @@
   "schemaVersion": 1,
   "layers": {
     "base": {
-      "version": "1",
+      "version": "2",
       "capabilities": {
         "shared": {"skills": ["mcpjungle"]},
-        "codex": {"commands": ["codex review"]},
-        "opencode": {"plugins": ["statusline-plugin"]}
+        "claude": {"plugins": ["superpowers@superpowers-marketplace"]},
+        "codex": {"commands": ["codex review"], "plugins": ["superpowers@superpowers-dev"]},
+        "opencode": {"plugins": ["statusline-plugin", "superpowers@git+https://github.com/obra/superpowers.git"]}
       }
     },
     "developer": {
-      "version": "1",
+      "version": "2",
       "capabilities": {
-        "claude": {"plugins": ["superpowers@superpowers-marketplace", "frontend-design@claude-plugins-official", "code-simplifier@claude-plugins-official"]},
-        "codex": {"plugins": ["superpowers@superpowers-dev"]},
-        "opencode": {"plugins": ["superpowers@git+https://github.com/obra/superpowers.git"]}
-      }
-    },
-    "code-review": {
-      "version": "1",
-      "capabilities": {
-        "claude": {"plugins": ["code-review@claude-plugins-official"]}
+        "claude": {"plugins": ["frontend-design@claude-plugins-official", "code-simplifier@claude-plugins-official", "code-review@claude-plugins-official"]}
       }
     },
     "browsing": {
-      "version": "1",
+      "version": "2",
       "capabilities": {
-        "shared": {"software": ["chromium"], "mcpGroups": ["browsing"]}
-      }
-    },
-    "scraping": {
-      "version": "1",
-      "requires": ["browsing"],
-      "capabilities": {
-        "shared": {"skills": ["scraping"], "mcpGroups": ["firecrawl"]}
+        "shared": {"software": ["chromium"], "skills": ["scraping"], "mcpGroups": ["browsing", "firecrawl"]}
       }
     },
     "research": {
@@ -45,8 +31,8 @@
   },
   "variants": {
     "base": {"add": ["base"]},
-    "development": {"extends": "base", "add": ["developer", "code-review"]},
-    "web-research": {"extends": "base", "add": ["scraping", "research"]},
-    "research-dev": {"extends": "development", "add": ["scraping", "research"]}
+    "development": {"extends": "base", "add": ["developer"]},
+    "web-research": {"extends": "base", "add": ["browsing", "research"]},
+    "research-dev": {"extends": "development", "add": ["browsing", "research"]}
   }
 }

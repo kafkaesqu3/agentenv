@@ -32,6 +32,14 @@ class ImageProvisionTests(unittest.TestCase):
         self.record = self.home / 'state/installed-selection.json'
         for name in ('claude', 'codex', 'opencode', 'apt-get', 'chromium'):
             self.stub(name, 'echo "${0##*/} $*" >> "$HOME/calls"\n')
+        # Stand in for the base plugins the image's full install has already fetched.
+        self.payloads = {
+            'claude': self.home / 'claude/plugins/cache/superpowers-marketplace/superpowers/1/.claude-plugin/plugin.json',
+            'codex': self.home / 'codex/plugins/cache/superpowers-dev/superpowers/1/.codex-plugin/plugin.json',
+            'opencode': self.home / 'cache/opencode/npm/git-superpowers-abc/1/node_modules/superpowers/package.json'}
+        for payload in self.payloads.values():
+            payload.parent.mkdir(parents=True)
+            payload.write_text('{}')
 
     def stub(self, name, body):
         path = self.bin / name
@@ -71,14 +79,15 @@ class ImageProvisionTests(unittest.TestCase):
         for agent in ('claude', 'codex', 'opencode'):
             self.assertNotIn('automatically\ncommit', (self.home / agent / 'AGENTS.md').read_text())
         settings = json.loads((self.home / 'claude/settings.json').read_text())
-        self.assertFalse(settings.get('enabledPlugins'))
-        self.assertFalse(settings.get('extraKnownMarketplaces'))
-        self.assertNotIn('[marketplaces.', (self.home / 'codex/config.toml').read_text())
-        self.assertFalse(json.loads((self.home / 'opencode/opencode.json').read_text()).get('plugins'))
+        self.assertEqual(settings['enabledPlugins'], {'superpowers@superpowers-marketplace': True})
+        self.assertEqual(list(settings['extraKnownMarketplaces']), ['superpowers-marketplace'])
+        self.assertIn('superpowers@superpowers-dev', (self.home / 'codex/config.toml').read_text())
+        self.assertEqual(json.loads((self.home / 'opencode/opencode.json').read_text())['plugins'],
+                         ['superpowers@git+https://github.com/obra/superpowers.git'])
         self.assertTrue((self.home / 'opencode/statusline-plugin/statusline.tsx').is_file())
         self.assertFalse(self.calls.exists())
 
-    def test_base_full_install_bootstraps_all_harnesses_without_plugin_fetches(self):
+    def test_base_full_install_fetches_only_base_plugins(self):
         self.select('codex')
         self.stub('npm', 'echo "npm $*" >> "$HOME/calls"\n')
         self.stub('curl', 'if [ "$1" = --version ]; then echo mock; exit; fi\n'
@@ -88,7 +97,10 @@ class ImageProvisionTests(unittest.TestCase):
         calls = self.calls.read_text().splitlines()
         for agent in ('claude', 'codex', 'opencode'):
             self.assertIn(f'{agent} --version', calls)
-        self.assertFalse([call for call in calls if ' plugin ' in call], calls)
+        fetched = {call.split()[-1] for call in calls
+                   if ' plugin install ' in call or ' plugin add ' in call}
+        self.assertEqual(fetched, {'superpowers@superpowers-marketplace', 'superpowers@superpowers-dev',
+                                   'superpowers@git+https://github.com/obra/superpowers.git'})
 
     def test_config_refresh_uses_selected_harness_and_local_payloads(self):
         self.select('codex', '--variant', 'research-dev', target='sbx')
@@ -138,19 +150,19 @@ class ImageProvisionTests(unittest.TestCase):
         self.assertNotIn('model_provider = "sandboxd"', codex.read_text())
         self.assertNotIn('apiKeyHelper', json.loads(claude.read_text()))
 
-    def test_claude_review_installs_only_its_marketplace_and_plugin(self):
-        self.select('claude', '--layer', 'code-review')
+    def test_claude_developer_installs_base_and_developer_plugins(self):
+        self.select('claude', '--layer', 'developer')
         self.stub('claude', 'echo "claude $*" >> "$HOME/calls"\n'
                   'if [ "$1 $2" = "plugin install" ]; then\n'
-                  '  p="$CLAUDE_CONFIG_DIR/plugins/cache/claude-plugins-official/code-review/1/.claude-plugin"\n'
-                  '  mkdir -p "$p" && echo \'{"name":"code-review"}\' > "$p/plugin.json"\nfi\n')
+                  '  p="$CLAUDE_CONFIG_DIR/plugins/cache/${3#*@}/${3%@*}/1/.claude-plugin"\n'
+                  '  mkdir -p "$p" && echo "{}" > "$p/plugin.json"\nfi\n')
         self.provision('user')
-        self.assertEqual([line for line in self.calls.read_text().splitlines() if ' plugin ' in line],
-                         ['claude plugin marketplace add anthropics/claude-plugins-official',
-                          'claude plugin install code-review@claude-plugins-official'])
+        expected = {'superpowers@superpowers-marketplace', 'frontend-design@claude-plugins-official',
+                    'code-simplifier@claude-plugins-official', 'code-review@claude-plugins-official'}
+        calls = self.calls.read_text().splitlines()
+        self.assertEqual({line.split()[-1] for line in calls if ' plugin install ' in line}, expected)
         enabled = json.loads((self.home / 'claude/settings.json').read_text())['enabledPlugins']
-        self.assertEqual(enabled, {'code-review@claude-plugins-official': True})
-        self.assertEqual(json.loads(self.record.read_text())['installed']['plugins'], list(enabled))
+        self.assertEqual(set(enabled), expected)
         (self.home / 'claude/skills/mcpjungle').unlink()
         self.assertIn('mcpjungle', self.provision('verify', ok=False).stderr)
 
@@ -174,7 +186,8 @@ class ImageProvisionTests(unittest.TestCase):
                 self.assertEqual(self.calls.read_text().splitlines().count(f'{agent} plugin add {plugin}'), 1)
 
     def test_user_stage_verifies_payload_before_recording_success(self):
-        self.select('codex', '--layer', 'developer')
+        self.select('codex')
+        self.payloads['codex'].unlink()
         result = self.provision('user', ok=False)
         self.assertIn('superpowers@superpowers-dev', result.stderr)
         self.assertFalse(self.record.exists())
@@ -192,7 +205,7 @@ class ImageProvisionTests(unittest.TestCase):
         record = json.loads(self.record.read_text())
         self.assertEqual(record['environmentId'], plan['environmentId'])
         self.assertEqual(record['installed']['software'], ['chromium'])
-        self.assertEqual(record['installed']['plugins'], ['statusline-plugin'])
+        self.assertEqual(record['installed']['plugins'], ['statusline-plugin', 'superpowers@git+https://github.com/obra/superpowers.git'])
         self.assertNotIn('mcpGroups', record['installed'])
 
     def test_verify_detects_local_config_drift_and_leaves_record_untouched(self):
@@ -200,7 +213,7 @@ class ImageProvisionTests(unittest.TestCase):
         self.provision('user')
         saved = self.record.read_bytes()
         result = self.provision('verify')
-        self.assertEqual(json.loads(result.stdout)['installed']['plugins'], ['statusline-plugin'])
+        self.assertEqual(json.loads(result.stdout)['installed']['plugins'], ['statusline-plugin', 'superpowers@git+https://github.com/obra/superpowers.git'])
         settings = self.home / 'claude/settings.json'
         config = json.loads(settings.read_text())
         config['enabledPlugins'] = {'code-review@claude-plugins-official': True}
@@ -215,5 +228,5 @@ class ImageProvisionTests(unittest.TestCase):
         (self.root / 'image-selection.json').write_text(json.dumps(plan))
         self.provision('system', ok=False)
         self.invoke('bash', 'install.sh', '--config-only', ok=False)
-        self.assertFalse((self.home / 'claude').exists())
+        self.assertFalse((self.home / 'claude/settings.json').exists())
         self.assertFalse(self.calls.exists())

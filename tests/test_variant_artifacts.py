@@ -69,7 +69,7 @@ class ArtifactTests(unittest.TestCase):
 
     def test_offline_preview_then_prepare_canonical_workload(self):
         ordinary = self.plan(variants_selected=['development'])
-        explicit = self.plan(layers=['developer', 'code-review'])
+        explicit = self.plan(layers=['developer'])
         preview = artifacts.artifact_for(ordinary, self.source)
         path = Path(preview['reference'])
         self.assertTrue(path.is_absolute())
@@ -93,7 +93,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertIn('!image-selection.json', (path / '.dockerignore').read_text().splitlines())
         record = json.loads((path / 'image-selection.json').read_text())
         self.assertEqual(record['environmentId'], ordinary['environmentId'])
-        self.assertEqual([row['id'] for row in record['layers']], ['base', 'code-review', 'developer'])
+        self.assertEqual([row['id'] for row in record['layers']], ['base', 'developer'])
         self.assertNotIn('variantParents', record)
         self.assertTrue(all('origins' not in row for row in record['layers']))
         self.assertNotIn('artifact', record)

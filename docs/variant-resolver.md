@@ -3,7 +3,7 @@
 Run the installed command from any directory, or use `./tools/agentenv` from a checkout. Resolution reads a local catalog. It works offline before an environment exists. The output describes the intended recipe. Live plugin activation, installed software versions, and MCP connectivity require separate runtime checks.
 
 ```sh
-agentenv variant resolve --variant development --layer scraping --harness codex --target docker --json
+agentenv variant resolve --variant development --layer browsing --harness codex --target docker --json
 agentenv variant resolve --variant development --variant web-research --harness claude --target sbx --json
 agentenv variant resolve --harness opencode --target host --json
 ```
@@ -12,7 +12,7 @@ Repeat either selector. With no selectors the plan consists of the base variant.
 
 ## Protocol v1
 
-Read one JSON document from standard output. Exit 0 returns the plan. Exit 1 returns `schemaVersion` and an `error` object with a stable `code`, human-readable `message` and `sources`. Invalid command syntax exits 2 with a usage diagnostic on standard error. [Success response](examples/variants/development-scraping.json) · [Conflict response](examples/variants/conflict.json)
+Read one JSON document from standard output. Exit 0 returns the plan. Exit 1 returns `schemaVersion` and an `error` object with a stable `code`, human-readable `message` and `sources`. Invalid command syntax exits 2 with a usage diagnostic on standard error. [Success response](examples/variants/development-browsing.json) · [Conflict response](examples/variants/conflict.json)
 
 | Field | Meaning |
 | --- | --- |
@@ -40,8 +40,8 @@ A child overrides inherited settings through `configure.<layer>.<key>`. Combinin
 ## Building and inspection
 
 ```sh
-agentenv variant build --variant development --layer scraping --harness codex --target sbx --json
-agentenv build --from development --layer scraping --harness codex --target docker --json
+agentenv variant build --variant development --layer browsing --harness codex --target sbx --json
+agentenv build --from development --layer browsing --harness codex --target docker --json
 agentenv variant installed --json
 agentenv variant installed --verify --json
 ```

@@ -15,7 +15,7 @@ On the **launcher host**, run the following from the project you want mounted. P
 
 ```sh
 export PATH="/absolute/path/to/agentenv/tools:$PATH"
-kit=$(agentenv variant build --variant development --layer scraping \
+kit=$(agentenv variant build --variant development --layer browsing \
   --harness codex --target sbx --json | jq -er '.artifact.reference') &&
   AGENTLAUNCH_KIT="$kit" agentlaunch launch codex --sbx
 ```
@@ -25,21 +25,20 @@ Kit preparation works offline. Agentlaunch supplies the resulting directory to `
 For a plain Docker image, change the target and run the image directly. The same flags work with `variant resolve` for an offline preview.
 
 ```sh
-image=$(agentenv variant build --variant development --layer scraping \
+image=$(agentenv variant build --variant development --layer browsing \
   --harness codex --target docker --json | jq -er '.artifact.imageId') &&
   docker run --rm "$image" agentenv variant installed --verify --json
 ```
 
 ## Layer configuration
 
-The image base includes all three harnesses, their status displays, shared instructions, and MCP discovery. `development` adds the `developer` and `code-review` layers. The selected harness receives its plugins, skills, and instruction fragments. Image-wide software such as Chromium is shared. [Catalog and resolver protocol](docs/variant-resolver.md)
+The image base includes all three harnesses, their status displays, shared instructions, and MCP discovery. Base also includes Superpowers for all three harnesses. `development` adds the `developer` layer. The selected harness receives its plugins, skills, and instruction fragments. Image-wide software such as Chromium is shared. [Catalog and resolver protocol](docs/variant-resolver.md)
 
 | Layer | Claude Code | Codex | OpenCode |
 | --- | --- | --- | --- |
-| Developer | Superpowers, frontend-design, code-simplifier | Superpowers | Superpowers |
-| Code review | code-review plugin | Built-in `codex review` available in base | |
-| Browsing | Chromium | Chromium | Chromium |
-| Scraping and research | Scraping and research skills | Scraping and research skills | Scraping and research skills |
+| Developer | frontend-design, code-simplifier, code-review, developer instructions | Developer instructions (built-in `codex review` is in base) | Developer instructions |
+| Browsing | Chromium, scraping skill | Chromium, scraping skill | Chromium, scraping skill |
+| Research | research skill | research skill | research skill |
 
 Full image builds fetch the selected plugins. An explicit `install.sh --config-only` refresh reapplies the baked configuration offline. Existing native Bash and PowerShell installs retain their development defaults. The developer instruction fragment carries the repository and commit workflow. Claude loads the rendered instructions through its `@AGENTS.md` import. [Base instructions](instructions/AGENTS.md) · [Developer instructions](instructions/developer.md)
 

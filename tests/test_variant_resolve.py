@@ -28,25 +28,23 @@ class ResolveTests(unittest.TestCase):
         return json.loads(proc.stdout)
 
     def test_launch_preview_matches_public_example(self):
-        plan = self.resolve('--variant', 'development', '--layer', 'scraping')
+        plan = self.resolve('--variant', 'development', '--layer', 'browsing')
         layers = {row['id']: row for row in plan['layers']}
-        self.assertEqual(set(layers), {'base', 'code-review', 'developer', 'browsing', 'scraping'})
+        self.assertEqual(set(layers), {'base', 'developer', 'browsing'})
         self.assertEqual(layers['developer']['origins'], ['variant:development'])
-        self.assertEqual(layers['scraping']['origins'], ['explicit'])
-        self.assertEqual(layers['browsing']['origins'], ['required-by:scraping'])
-        self.assertLess(list(layers).index('browsing'), list(layers).index('scraping'))
+        self.assertEqual(layers['browsing']['origins'], ['explicit'])
         caps = plan['capabilities']
-        self.assertIn({'id': 'superpowers@superpowers-dev', 'layers': ['developer']}, caps['plugins'])
+        self.assertIn({'id': 'superpowers@superpowers-dev', 'layers': ['base']}, caps['plugins'])
         self.assertIn({'id': 'mcpjungle', 'layers': ['base']}, caps['skills'])
         self.assertIn({'id': 'browsing', 'layers': ['browsing']}, caps['mcpGroups'])
         self.assertEqual(plan['artifact']['availability'], 'unchecked')
         self.assertEqual(list(self.home.iterdir()), [])
-        self.assertEqual(plan, json.loads((EXAMPLES / 'development-scraping.json').read_text()))
+        self.assertEqual(plan, json.loads((EXAMPLES / 'development-browsing.json').read_text()))
 
     def test_identity_follows_effective_selection(self):
         a = self.resolve('--variant', 'development', '--variant', 'web-research')
         b = self.resolve('--layer', 'browsing', '--variant', 'web-research',
-                         '--variant', 'development', '--layer', 'scraping', '--layer', 'browsing')
+                         '--variant', 'development', '--layer', 'browsing', '--layer', 'browsing')
         child = self.resolve('--variant', 'research-dev')
         self.assertEqual(a['environmentId'], b['environmentId'])
         self.assertEqual(a['environmentId'], child['environmentId'])
@@ -58,7 +56,8 @@ class ResolveTests(unittest.TestCase):
             self.assertNotEqual(a['environmentId'], different['environmentId'])
         base = self.resolve()
         self.assertEqual([layer['id'] for layer in base['layers']], ['base'])
-        self.assertEqual(base['capabilities']['plugins'], [])
+        self.assertEqual(base['capabilities']['plugins'],
+                         [{'id': 'superpowers@superpowers-dev', 'layers': ['base']}])
         self.assertIn({'id': 'codex review', 'layers': ['base']}, base['capabilities']['commands'])
 
     def test_conflict_identifies_both_sources_in_either_order(self):
@@ -123,5 +122,5 @@ class ResolveTests(unittest.TestCase):
         subprocess.run(['bash', str(ROOT / 'install.sh'), '--codex', '--config-only'],
                        cwd=self.home, env=self.env, capture_output=True, check=True)
         installed = self.home / '.local/bin/agentenv'
-        args = ['--variant', 'development', '--layer', 'scraping']
+        args = ['--variant', 'development', '--layer', 'browsing']
         self.assertEqual(self.resolve(*args, cli=installed), self.resolve(*args))

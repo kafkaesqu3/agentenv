@@ -26,7 +26,7 @@ class VariantBuildCLI(unittest.TestCase):
         return json.loads(r.stdout)
 
     def test_sbx_reference_used_for_create_matches_prepared_kit(self):
-        selection = ['--variant', 'development', '--layer', 'scraping', '--target', 'sbx',
+        selection = ['--variant', 'development', '--layer', 'browsing', '--target', 'sbx',
                      '--harness', 'codex']
         preview = self.call('variant', 'resolve', *selection)
         self.assertIsInstance(preview['artifact']['reference'], str)
@@ -79,6 +79,13 @@ class VariantBuildCLI(unittest.TestCase):
         self.env.pop('OPENCODE_CONFIG', None)
         plan = self.call('variant', 'build', '--target', 'sbx', '--harness', 'claude')
         kit = Path(plan['artifact']['reference'])
+        payload = self.home / 'claude/plugins/cache/superpowers-marketplace/superpowers/1/.claude-plugin/plugin.json'
+        payload.parent.mkdir(parents=True)
+        payload.write_text('{}')
+        binary = self.home / '.local/bin/claude'
+        binary.parent.mkdir(parents=True, exist_ok=True)
+        binary.write_text('#!/bin/sh\n')
+        binary.chmod(0o755)
         subprocess.run(['python3', '-I', kit / 'docker/provision.py', 'user'], cwd=self.home,
                        env=self.env, check=True, capture_output=True)
         cli = self.home / '.local/bin/agentenv'
