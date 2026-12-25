@@ -54,3 +54,6 @@ make a commit.
 - `ROADMAP.md` - Maintain this file of what features need to be done next. When you finish a task and can think of a follow-on task, use this file to maintain state of whats left to do, or how we can improve, or of things deferred by the author.
 - `VISION.md` - this is not a file you should modify, rather this is a file you should reference as it will contain the author's overarching goals, workflows, and vision for what he's trying to accomplish. If what you're trying to do does not align with the contents of this file, you should seek clarification
 - `README.md` - this file needs to be short and succinct. It should contain the following sections: Intro (1 paragraph of what the project is), Features (bulleted list of 1 sentence each describing what the current code can do), Installation, Configuration (How do i configure the project, what files/commands), Usage (quickstart on how to use different features), References (related projects, research).
+- `SECURITY.md` - store any principles about security here
+- `PRODUCT.md` - store principles about the actual product. What are we trying to actually build or deliver here?
+- `DESIGN.md` - How the system is designed, its components, its architecture. 

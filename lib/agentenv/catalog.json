@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "layers": {
     "base": {
-      "version": "2",
+      "version": "3",
       "capabilities": {
         "claude": {"plugins": ["superpowers@superpowers-marketplace"]},
         "codex": {"commands": ["codex review"], "plugins": ["superpowers@superpowers-dev"]},
@@ -10,7 +10,7 @@
       }
     },
     "developer": {
-      "version": "2",
+      "version": "3",
       "capabilities": {
         "claude": {"plugins": ["frontend-design@claude-plugins-official", "code-simplifier@claude-plugins-official", "code-review@claude-plugins-official"]}
       }

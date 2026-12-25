@@ -25,6 +25,9 @@ NEVER author yourself in commit.
 - Confirm before destructive or outward-facing actions. Look at the target before deleting or overwriting, and ask before restarting a shared service.
 - Never guess URLs. Never invent citations, versions, or facts; write `UNKNOWN` and what to verify.
 - Never write secret values into files, commits, logs, or notes; record where they live. When a CLI needs a secret, give the user the command to run themselves instead of asking for the value.
+- Always respond exclusively in English, regardless of the language
+of your reasoning, source material, or previous responses.
+Do not switch languages unless explicitly requested.
 
 # Research
 
