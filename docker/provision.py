@@ -116,9 +116,8 @@ def verify(plan, catalog):
             raise ValueError(f'Unsupported image command: {command}')
         subprocess.run(['codex', 'review', '--help'], stdout=subprocess.DEVNULL, check=True)
     for skill in installed['skills']:
-        parent = Path.home() / '.agents' if skill == 'mcpjungle' and agent != 'claude' else directory
         expected = (ROOT / 'skills' / skill / 'SKILL.md').read_bytes()
-        if (parent / 'skills' / skill / 'SKILL.md').read_bytes() != expected:
+        if (directory / 'skills' / skill / 'SKILL.md').read_bytes() != expected:
             raise ValueError(f'Installed skill differs from its source: {skill}')
     for plugin in installed['plugins']:
         if not plugin_present(agent, directory, plugin):

@@ -4,7 +4,6 @@
     "base": {
       "version": "2",
       "capabilities": {
-        "shared": {"skills": ["mcpjungle"]},
         "claude": {"plugins": ["superpowers@superpowers-marketplace"]},
         "codex": {"commands": ["codex review"], "plugins": ["superpowers@superpowers-dev"]},
         "opencode": {"plugins": ["statusline-plugin", "superpowers@git+https://github.com/obra/superpowers.git"]}
@@ -19,13 +18,13 @@
     "browsing": {
       "version": "2",
       "capabilities": {
-        "shared": {"software": ["chromium"], "skills": ["scraping"], "mcpGroups": ["browsing", "firecrawl"]}
+        "shared": {"software": ["chromium"], "skills": ["mcpjungle", "scraping"], "mcpGroups": ["browsing", "firecrawl"]}
       }
     },
     "research": {
       "version": "1",
       "capabilities": {
-        "shared": {"skills": ["research"], "mcpGroups": ["research"]}
+        "shared": {"skills": ["mcpjungle", "research"], "mcpGroups": ["research"]}
       }
     }
   },

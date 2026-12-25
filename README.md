@@ -7,7 +7,7 @@ Agentenv installs and configures Claude Code, Codex, and OpenCode for Docker ima
 - Combine named variants and layers and preview the effective plugins, skills, commands, software, and optional MCP groups for one harness.
 - Build a local Docker image or prepare a local v3 workload kit for agentlaunch.
 - Read the installed selection and check its payloads inside the resulting environment.
-- Use the shared MCPJungle discovery skill to select MCP groups per session.
+- Select MCP groups per session; the browsing and research layers add the MCPJungle discovery skill.
 
 ## Launch a sandbox variant
 
@@ -32,7 +32,7 @@ image=$(agentenv variant build --variant development --layer browsing \
 
 ## Layer configuration
 
-The image base includes all three harnesses, their status displays, shared instructions, and MCP discovery. Base also includes Superpowers for all three harnesses. `development` adds the `developer` layer. The selected harness receives its plugins, skills, and instruction fragments. Image-wide software such as Chromium is shared. [Catalog and resolver protocol](docs/variant-resolver.md)
+The image base includes all three harnesses, their status displays, shared instructions, and the `agentenv mcp` command. Base also includes Superpowers for all three harnesses. `development` adds the `developer` layer. The selected harness receives its plugins, skills, and instruction fragments. Image-wide software such as Chromium is shared. [Catalog and resolver protocol](docs/variant-resolver.md)
 
 | Layer | Claude Code | Codex | OpenCode |
 | --- | --- | --- | --- |
@@ -46,7 +46,8 @@ Claude's config step merges `hasCompletedOnboarding: true` into `~/.claude.json`
 
 ## Select MCP tools for one launch
 
-The installers provide `agentenv mcp` and the shared `mcpjungle` discovery skill.
+The installers provide `agentenv mcp`. Native installs and the `browsing` and `research`
+layers also provide the `mcpjungle` discovery skill.
 Plain `claude`, `codex`, and `opencode` launches make no agentenv request to
 MCPJungle. List the live catalog or inspect the tools in one group on demand:
 

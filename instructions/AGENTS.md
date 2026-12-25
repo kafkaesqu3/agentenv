@@ -35,9 +35,3 @@ NEVER author yourself in commit.
 # Rules
 
 If you're adding fallbacks, i need to know about that. Hardcoded fallbacks should be used sparingly
-
-# Optional MCP tools
-
-When asked about optional MCP tools or when a task needs a missing capability,
-use the `mcpjungle` skill and `agentenv mcp list` to recommend a group for
-the current harness.

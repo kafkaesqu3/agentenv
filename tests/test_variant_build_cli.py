@@ -67,7 +67,7 @@ class VariantBuildCLI(unittest.TestCase):
         state = self.home / 'state'
         state.mkdir()
         record = self.call('variant', 'resolve', '--harness', 'claude', '--target', 'docker')
-        record['installed'] = {'software': [], 'skills': ['mcpjungle'], 'plugins': [], 'commands': []}
+        record['installed'] = {'software': [], 'skills': [], 'plugins': [], 'commands': []}
         (state / 'installed-selection.json').write_text(json.dumps(record))
         self.assertEqual(self.call('variant', 'installed'), record)
         (state / 'installed-selection.json').write_text('{')

@@ -35,7 +35,7 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(layers['browsing']['origins'], ['explicit'])
         caps = plan['capabilities']
         self.assertIn({'id': 'superpowers@superpowers-dev', 'layers': ['base']}, caps['plugins'])
-        self.assertIn({'id': 'mcpjungle', 'layers': ['base']}, caps['skills'])
+        self.assertIn({'id': 'mcpjungle', 'layers': ['browsing']}, caps['skills'])
         self.assertIn({'id': 'browsing', 'layers': ['browsing']}, caps['mcpGroups'])
         self.assertEqual(plan['artifact']['availability'], 'unchecked')
         self.assertEqual(list(self.home.iterdir()), [])

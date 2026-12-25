@@ -108,11 +108,23 @@ class ImageProvisionTests(unittest.TestCase):
         self.assertIn('superpowers@superpowers-dev', (self.home / 'codex/config.toml').read_text())
         self.assertIn('automatically\ncommit', (self.home / 'codex/AGENTS.md').read_text())
         self.assertNotIn('automatically\ncommit', (self.home / 'claude/AGENTS.md').read_text())
-        for skill in ('research', 'scraping'):
+        for skill in ('mcpjungle', 'research', 'scraping'):
             self.assertTrue((self.home / f'codex/skills/{skill}/SKILL.md').is_file())
             self.assertFalse((self.home / f'.agents/skills/{skill}').exists())
-        self.assertTrue((self.home / 'claude/skills/mcpjungle/SKILL.md').is_file())
+        self.assertFalse((self.home / '.agents/skills/mcpjungle').exists())
         self.assertFalse(self.calls.exists())
+
+    def test_base_has_no_mcp_skill_and_removes_an_earlier_copy(self):
+        shared = self.home / '.agents/skills/mcpjungle'
+        shared.mkdir(parents=True)
+        shutil.copy(self.root / 'skills/mcpjungle/SKILL.md', shared)
+        link = self.home / 'claude/skills/mcpjungle'
+        link.parent.mkdir(parents=True)
+        link.symlink_to(shared)
+        self.select('claude')
+        self.invoke('bash', 'claude/install.sh', '--config-only')
+        self.assertFalse(shared.exists())
+        self.assertFalse(link.is_symlink())
 
     def test_refresh_drops_only_links_owned_by_previous_image_selection(self):
         self.select('opencode', '--variant', 'web-research')
@@ -151,7 +163,7 @@ class ImageProvisionTests(unittest.TestCase):
         self.assertNotIn('apiKeyHelper', json.loads(claude.read_text()))
 
     def test_claude_developer_installs_base_and_developer_plugins(self):
-        self.select('claude', '--layer', 'developer')
+        self.select('claude', '--layer', 'developer', '--layer', 'research')
         self.stub('claude', 'echo "claude $*" >> "$HOME/calls"\n'
                   'if [ "$1 $2" = "plugin install" ]; then\n'
                   '  p="$CLAUDE_CONFIG_DIR/plugins/cache/${3#*@}/${3%@*}/1/.claude-plugin"\n'

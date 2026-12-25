@@ -49,7 +49,7 @@
       {
         "id": "mcpjungle",
         "layers": [
-          "base"
+          "browsing"
         ]
       },
       {
@@ -82,7 +82,7 @@
       }
     ]
   },
-  "environmentId": "sha256:a097b230bc20a9be82a9bfa8ec6df36c127f89d9a43d4a325820520cfe2001a0",
+  "environmentId": "sha256:4f9b6f5db46bf4a855c945331ab2dc6d66c1ff26a51243aa48f2b812df3d7054",
   "variantParents": {
     "base": null,
     "development": "base"
@@ -90,6 +90,6 @@
   "artifact": {
     "kind": "docker-image",
     "availability": "unchecked",
-    "reference": "agentenv-variant:a097b230bc20a9be82a9bfa8ec6df36c127f89d9a43d4a325820520cfe2001a0"
+    "reference": "agentenv-variant:4f9b6f5db46bf4a855c945331ab2dc6d66c1ff26a51243aa48f2b812df3d7054"
   }
 }

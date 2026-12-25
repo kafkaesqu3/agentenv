@@ -53,8 +53,11 @@ HTML
   agentenv mcp --help >/dev/null
   agentenv variant resolve --variant development --layer browsing --harness codex --target docker --json |
     jq -e ".layers | any(.id == \"browsing\")" >/dev/null
-  test -f "$HOME/.agents/skills/mcpjungle/SKILL.md"
-  test -f "$HOME/.claude/skills/mcpjungle/SKILL.md"
+  # Base ships no MCP discovery skill; the browsing and research layers add it.
+  if ! jq -e '.installed.skills | index("mcpjungle") != null' <<<"$record" >/dev/null; then
+    test ! -e "$HOME/.agents/skills/mcpjungle"
+    test ! -e "$HOME/.claude/skills/mcpjungle"
+  fi
   cc-switch --show | grep -Fq "opus    (built-in default)"
   opencode --version
   bash /opt/agentenv/doctor.sh
