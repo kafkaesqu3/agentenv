@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "layers": {
     "base": {
-      "version": "3",
+      "version": "4",
       "capabilities": {
         "claude": {"plugins": ["superpowers@superpowers-marketplace"]},
         "codex": {"commands": ["codex review"], "plugins": ["superpowers@superpowers-dev"]},

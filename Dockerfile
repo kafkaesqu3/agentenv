@@ -3,7 +3,10 @@ ARG BASE_IMAGE=docker.io/dhi/sbx-templates:shell@sha256:41e7871fbea57dedcac15353
 FROM ${BASE_IMAGE} AS agentenv-base
 
 USER root
-RUN apt-get update \
+# The parent template ships a JDK that no layer uses.
+RUN apt-get purge -y default-jdk-headless default-jre-headless openjdk-21-jdk-headless \
+       openjdk-21-jre-headless ca-certificates-java java-common \
+    && apt-get update \
     && apt-get install -y --no-install-recommends fd-find vim \
     && install -d -o agent -g agent /workspace \
     && rm -rf /var/lib/apt/lists/*

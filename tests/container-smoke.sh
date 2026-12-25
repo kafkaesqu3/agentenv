@@ -11,6 +11,7 @@ docker run --rm -i "$image" bash -se <<'GUEST'
   touch "$HOME/write-test" /workspace/write-test
   test "$(sudo -n id -u)" = 0
   test ! -d "$HOME/.codex/tmp"
+  test ! -e /usr/lib/jvm
   record=$(agentenv variant installed --verify --json)
   harness=$(jq -er .harness <<<"$record")
   for agent in claude codex opencode; do

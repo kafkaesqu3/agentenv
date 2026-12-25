@@ -5,7 +5,7 @@
   "layers": [
     {
       "id": "base",
-      "version": "3",
+      "version": "4",
       "settings": {},
       "origins": [
         "variant:base"
@@ -82,7 +82,7 @@
       }
     ]
   },
-  "environmentId": "sha256:e394c13dbcd85610b160f93a960326c91563989867d29fd581ae5717cd912e62",
+  "environmentId": "sha256:6f874d95ddbd4d83d103f0dcc44247f1f2ac3d251497549f98a39de3cb1ef466",
   "variantParents": {
     "base": null,
     "development": "base"
@@ -90,6 +90,6 @@
   "artifact": {
     "kind": "docker-image",
     "availability": "unchecked",
-    "reference": "agentenv-variant:e394c13dbcd85610b160f93a960326c91563989867d29fd581ae5717cd912e62"
+    "reference": "agentenv-variant:6f874d95ddbd4d83d103f0dcc44247f1f2ac3d251497549f98a39de3cb1ef466"
   }
 }
