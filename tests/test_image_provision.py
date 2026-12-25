@@ -172,11 +172,20 @@ class ImageProvisionTests(unittest.TestCase):
         expected = {'superpowers@superpowers-marketplace', 'frontend-design@claude-plugins-official',
                     'code-simplifier@claude-plugins-official', 'code-review@claude-plugins-official'}
         calls = self.calls.read_text().splitlines()
-        self.assertEqual({line.split()[-1] for line in calls if ' plugin install ' in line}, expected)
+        self.assertEqual({line.split()[-1] for line in calls if ' plugin install ' in line},
+                         expected - {'superpowers@superpowers-marketplace'})
         enabled = json.loads((self.home / 'claude/settings.json').read_text())['enabledPlugins']
         self.assertEqual(set(enabled), expected)
         (self.home / 'claude/skills/mcpjungle').unlink()
         self.assertIn('mcpjungle', self.provision('verify', ok=False).stderr)
+
+    def test_variant_stage_leaves_plugins_from_the_base_image_alone(self):
+        # Codex cannot replace a plugin that sits in a lower image layer (EXDEV).
+        self.stub('codex', 'echo "codex $*" >> "$HOME/calls"\n'
+                  '[ "$1 $2" != "plugin add" ] || exit 1\n')
+        self.select('codex', '--layer', 'developer')
+        self.provision('user')
+        self.assertNotIn(' plugin ', self.calls.read_text() if self.calls.exists() else '')
 
     def test_development_image_installs_native_plugins_for_selected_harness(self):
         fixtures = {
@@ -192,6 +201,8 @@ class ImageProvisionTests(unittest.TestCase):
                           'if [ "$1 $2" = "plugin add" ]; then\n'
                           f'  p="{manifest}"\n'
                           '  mkdir -p "${p%/*}" && echo "{}" > "$p"\nfi\n')
+                if agent in self.payloads:
+                    self.payloads[agent].unlink()
                 self.provision('user')
                 installed = json.loads(self.provision('verify').stdout)['installed']['plugins']
                 self.assertIn(plugin, installed)

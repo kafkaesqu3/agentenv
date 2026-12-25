@@ -157,6 +157,7 @@ def main():
     actions.add_parser('verify')
     for action in ('config', 'plugins'):
         actions.add_parser(action).add_argument('harness', choices=variants.HARNESSES)
+    actions.choices['plugins'].add_argument('--missing', action='store_true')
     args = parser.parse_args()
     if args.action == 'base':
         plan = variants.resolve(variants.read_catalog(variants.CATALOG), [], [], 'codex', args.target)
@@ -177,8 +178,11 @@ def main():
         if args.action == 'config':
             print(json.dumps(selected))
         else:
+            directory = config_dir(args.harness)
             for plugin in selected['plugins']:
-                if plugin != 'statusline-plugin':
+                if plugin == 'statusline-plugin':
+                    continue
+                if not (args.missing and plugin_present(args.harness, directory, plugin)):
                     print(plugin)
 
 

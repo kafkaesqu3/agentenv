@@ -7,8 +7,9 @@ agentenv_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # same baked selection for fetching and config-only rendering.
 plugin_selection() {
   local agent=$1
+  shift
   if [[ -e "$agentenv_root/image-selection.json" || -L "$agentenv_root/image-selection.json" ]]; then
-    python3 -I "$agentenv_root/docker/provision.py" plugins "$agent"
+    python3 -I "$agentenv_root/docker/provision.py" plugins "$agent" "$@"
     return
   fi
   case "$agent" in
@@ -106,7 +107,8 @@ install_agent() {
   shift
   if [[ $# == 1 && "$1" == --image-plugins-only ]]; then
     [[ -f "$agentenv_root/image-selection.json" ]] || { echo 'Missing image selection.' >&2; return 2; }
-    selected=$(plugin_selection "$agent")
+    # Base plugins are already in a lower image layer, where Codex cannot replace them.
+    selected=$(plugin_selection "$agent" --missing)
     install_plugins "$agent" "$HOME/.local/bin/$agent" "$selected"
     return
   fi
