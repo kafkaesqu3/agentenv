@@ -11,7 +11,7 @@
 - [x] Ship the first-party catalog, read-only resolver, and success and conflict fixtures for agentlaunch. [Resolver contract](docs/variant-resolver.md)
 - [x] Prepare and validate content-addressed local sbx workload kit sources. Expose build, artifact reuse, and guest inventory checks to agentlaunch. [Build contract](docs/variant-resolver.md)
 - [x] Split developer plugins and instructions out of the Docker and sandbox base. Use the baked selection for image provisioning and offline config refresh for all three harnesses.
-- [ ] Run live Docker builds for base and development on a host with a daemon. Compare the selected harness's installed inventory against the preview, run the container smoke test, and check reuse on a second build.
+- [x] Run live Docker builds for base and development on a host with a daemon. Compare the selected harness's installed inventory against the preview, run the container smoke test, and check reuse on a second build. Passed on 2027-01-01 with the Claude harness.
 - [ ] Add native variant selection and upgrade handling to the Bash and PowerShell installers and updaters. [Migration inventory](docs/layer-pilots.md)
 - [ ] Build and exercise browsing + developer and browsing + research + developer on plain Docker, a Docker Sandbox, and a native Debian host. Verify selection reuse, refresh of a persistent volume, and a downstream recipe pinned to a released parent.
 - [x] Add layer ownership and routing guidance to the repository instructions.
