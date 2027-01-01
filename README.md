@@ -225,6 +225,7 @@ curl -fsSL https://raw.githubusercontent.com/kafkaesqu3/agentenv/main/get.sh | b
 ```bash
 ./install.sh                         # install/update all three
 ./install.sh --claude --codex         # selected agents
+./install.sh --variant base           # opt out of the developer features
 ./opencode/install.sh                # one independent installer
 ./install.sh --all --config-only      # apply configuration without downloads
 ./install.sh --tools-only             # shared tools and inventory, no agents
@@ -243,7 +244,10 @@ curl -fsSL https://raw.githubusercontent.com/kafkaesqu3/agentenv/main/get.sh | b
 ```
 
 Every normal run invokes Claude's official native installer with `latest`, or
-`npm install --global @openai/codex@latest` / `@opencode/cli@latest`. Existing
+`npm install --global` with the Codex and OpenCode releases pinned in
+[`lib/versions.sh`](lib/versions.sh). Change a pin there to upgrade; `update.sh` picks it up
+with its `git pull`. The selected [variant](docs/variants.md#native-installs) is remembered, and
+defaults to `development`. Existing
 executables do not cause upgrades to be skipped. Versions are resolved at run
 time rather than pinned here. Each installed executable is checked with
 `--version`; download, installation, and configuration failures return nonzero.

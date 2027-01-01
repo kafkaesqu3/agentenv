@@ -112,16 +112,16 @@ class InstallTests(unittest.TestCase):
         self.run_install(script='codex/install.sh')
         calls = self.calls.read_text()
         self.assertEqual(calls.count('download '), 1)
-        self.assertEqual(calls.count('bundled npm @openai/codex@latest'), 2)
-        self.assertEqual(calls.count('bundled npm @opencode/cli@latest'), 1)
+        self.assertEqual(calls.count('bundled npm @openai/codex@0.180.0'), 2)
+        self.assertEqual(calls.count('bundled npm @opencode/cli@2.7.0'), 1)
         self.assertNotIn(f'system npm install --global --prefix {self.home}/.local @', calls)
 
-    def test_all_requests_latest_every_run(self):
+    def test_all_reinstalls_pinned_releases_every_run(self):
         for _ in range(2):
             self.run_install()
         calls = self.calls.read_text()
-        self.assertEqual(calls.count(f"npm install --global --prefix {self.home}/.local @openai/codex@latest"), 2)
-        self.assertEqual(calls.count(f"npm install --global --prefix {self.home}/.local @opencode/cli@latest"), 2)
+        self.assertEqual(calls.count(f"npm install --global --prefix {self.home}/.local @openai/codex@0.180.0"), 2)
+        self.assertEqual(calls.count(f"npm install --global --prefix {self.home}/.local @opencode/cli@2.7.0"), 2)
         self.assertEqual(calls.count("claude-install latest"), 2)
 
     def test_plugins_are_declared_in_config_and_fetched_only_on_full_install(self):

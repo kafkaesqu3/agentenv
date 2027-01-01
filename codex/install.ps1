@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$ConfigOnly, [switch]$Help)
-if ($Help) { Write-Output 'Usage: .\codex\install.ps1 [-ConfigOnly]'; return }
+param([switch]$ConfigOnly, [string[]]$Variant, [string[]]$Layer, [switch]$Help)
+if ($Help) { Write-Output 'Usage: .\codex\install.ps1 [-ConfigOnly] [-Variant NAME] [-Layer ID]'; return }
 . (Join-Path $PSScriptRoot '../lib/install.ps1')
-Install-Agent -Agent codex -ConfigOnly:$ConfigOnly
+Install-Agent -Agent codex -ConfigOnly:$ConfigOnly -Variant $Variant -Layer $Layer

@@ -6,8 +6,15 @@ options=()
 skip_tools=false
 tools_only=false
 config_only=false
-for arg in "$@"; do
+selection=()
+while [[ $# -gt 0 ]]; do
+  arg=$1
+  shift
   case "$arg" in
+    --variant|--layer)
+      [[ $# -gt 0 ]] || { echo "$arg needs a name." >&2; exit 2; }
+      selection+=("$arg" "$1")
+      shift ;;
     --claude) agents+=(claude) ;;
     --codex) agents+=(codex) ;;
     --opencode) agents+=(opencode) ;;
@@ -17,13 +24,15 @@ for arg in "$@"; do
     --tools-only) tools_only=true ;;
     -h|--help)
       echo 'Usage: ./install.sh [--all | --claude --codex --opencode] [--config-only | --skip-tools | --tools-only]'
+      echo '       [--variant NAME]... [--layer ID]...'
+      echo 'The selection is remembered per agent. Without one, installs use development.'
       echo 'Default: install/update all three agents to latest, then apply baseline configs.'
       exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
-if $tools_only && { $skip_tools || $config_only || [[ ${#agents[@]} -gt 0 ]]; }; then
-  echo '--tools-only cannot be combined with agent selection, --skip-tools or --config-only.' >&2; exit 2
+if $tools_only && { $skip_tools || $config_only || [[ $((${#agents[@]} + ${#selection[@]})) -gt 0 ]]; }; then
+  echo '--tools-only cannot be combined with agent or variant selection, --skip-tools or --config-only.' >&2; exit 2
 fi
 if ! $skip_tools && ! $config_only; then
   # Source so newly installed runtime locations are available to agent installers.
@@ -36,7 +45,7 @@ seen=' '
 for agent in "${agents[@]}"; do
   [[ "$seen" == *" $agent "* ]] && continue
   seen+="$agent "
-  bash "$root/$agent/install.sh" ${options[@]+"${options[@]}"}
+  bash "$root/$agent/install.sh" ${options[@]+"${options[@]}"} ${selection[@]+"${selection[@]}"}
   if ! $config_only; then
     export PATH="$HOME/.local/bin:$PATH"
   fi

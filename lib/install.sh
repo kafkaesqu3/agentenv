@@ -3,8 +3,11 @@
 set -euo pipefail
 agentenv_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
-# Native installs keep the original development baseline. Image installs use the
-# same baked selection for fetching and config-only rendering.
+# shellcheck source=lib/versions.sh
+. "$agentenv_root/lib/versions.sh"
+
+# Images use their baked selection for fetching and config-only rendering. Native
+# installs use the recorded request, which defaults to the development variant.
 plugin_selection() {
   local agent=$1
   shift
@@ -12,12 +15,7 @@ plugin_selection() {
     python3 -I "$agentenv_root/docker/provision.py" plugins "$agent" "$@"
     return
   fi
-  case "$agent" in
-    claude) printf '%s\n' superpowers@superpowers-marketplace frontend-design@claude-plugins-official \
-                    code-review@claude-plugins-official code-simplifier@claude-plugins-official ;;
-    codex) echo superpowers@superpowers-dev ;;
-    opencode) echo superpowers@git+https://github.com/obra/superpowers.git ;;
-  esac
+  python3 -I "$agentenv_root/lib/agentenv/native.py" plugins "$agent"
 }
 
 install_plugins() {
@@ -104,6 +102,7 @@ ensure_linux_npm() {
 install_agent() {
   local agent=$1 config_only=false arg package prefix binary scratch
   local selected
+  local selection=()
   shift
   if [[ $# == 1 && "$1" == --image-plugins-only ]]; then
     [[ -f "$agentenv_root/image-selection.json" ]] || { echo 'Missing image selection.' >&2; return 2; }
@@ -112,17 +111,33 @@ install_agent() {
     install_plugins "$agent" "$HOME/.local/bin/$agent" "$selected"
     return
   fi
-  for arg in "$@"; do
+  while [[ $# -gt 0 ]]; do
+    arg=$1
+    shift
     case "$arg" in
       --config-only) config_only=true ;;
-      -h|--help) echo "Usage: $agent/install.sh [--config-only]"; return 0 ;;
+      --variant|--layer)
+        [[ $# -gt 0 ]] || { echo "$arg needs a name." >&2; return 2; }
+        selection+=("$arg" "$1")
+        shift ;;
+      -h|--help)
+        echo "Usage: $agent/install.sh [--config-only] [--variant NAME]... [--layer ID]..."
+        return 0 ;;
       *) echo "Unknown option: $arg" >&2; return 2 ;;
     esac
   done
   command -v node >/dev/null || { echo 'Node.js 22+ is required.' >&2; return 1; }
   node -e 'if (Number(process.versions.node.split(".")[0]) < 22) { console.error("Node.js 22+ is required"); process.exit(1); }'
+  if [[ -f "$agentenv_root/image-selection.json" ]]; then
+    [[ ${#selection[@]} -eq 0 ]] || { echo 'This image has a baked selection.' >&2; return 2; }
+  elif [[ ${#selection[@]} -gt 0 ]]; then
+    python3 -I "$agentenv_root/lib/agentenv/native.py" select "$agent" "${selection[@]}" || return 1
+  fi
   prefix=''
   if [[ "$config_only" == false ]]; then
+    if [[ ! -f "$agentenv_root/image-selection.json" ]]; then
+      python3 -I "$agentenv_root/lib/agentenv/native.py" software "$agent" || return 1
+    fi
     selected=$(plugin_selection "$agent")
     case "$agent" in
       claude)
@@ -142,7 +157,7 @@ install_agent() {
       codex|opencode)
         if [[ "$(uname -s)" == Linux ]]; then ensure_linux_npm || return 1; fi
         command -v npm >/dev/null || { echo 'npm is required.' >&2; return 1; }
-        if [[ "$agent" == codex ]]; then package='@openai/codex@latest'; else package='@opencode/cli@latest'; fi
+        if [[ "$agent" == codex ]]; then package="@openai/codex@$CODEX_VERSION"; else package="@opencode/cli@$OPENCODE_VERSION"; fi
         # Keep native installs writable without sudo or changing npm configuration.
         npm install --global --prefix "$HOME/.local" "$package"
         prefix="$HOME/.local/bin"

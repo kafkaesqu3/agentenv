@@ -17,6 +17,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'lib/agentenv'))
 import variants
 from artifacts import selection_record
+from native import config_dir
 
 
 def read_selection():
@@ -59,16 +60,6 @@ def install_system(plan):
         subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends', *packages], check=True)
     if 'docker' in software:
         subprocess.run(['usermod', '-aG', 'docker', 'agent'], check=True)
-
-
-def config_dir(agent):
-    home = Path.home()
-    if agent == 'codex':
-        return Path(os.environ.get('CODEX_HOME') or home / '.codex')
-    if agent == 'claude':
-        return Path(os.environ.get('CLAUDE_CONFIG_DIR') or home / '.claude')
-    return Path(os.environ.get('OPENCODE_CONFIG_DIR') or
-                Path(os.environ.get('XDG_CONFIG_HOME') or home / '.config') / 'opencode')
 
 
 def plugin_present(agent, directory, plugin):

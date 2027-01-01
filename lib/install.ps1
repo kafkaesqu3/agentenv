@@ -1,22 +1,34 @@
 $ErrorActionPreference = 'Stop'
 $AgentEnvRoot = Split-Path -Parent $PSScriptRoot
 
-# Fetch the plugins declared in each agent's baseline config (build time only).
+$Versions = ConvertFrom-StringData ((Get-Content (Join-Path $PSScriptRoot 'versions.sh')) -match '^\w+=' -join "`n")
+$Native = Join-Path $PSScriptRoot 'agentenv/native.py'
+
+function Invoke-Native {
+    $output = & python -I $Native @args
+    if ($LASTEXITCODE -ne 0) { throw "agentenv selection failed: $($args -join ' ')" }
+    return $output
+}
+
+# Fetch the selected plugins (build time only).
 function Install-Plugins {
     param([string]$Agent, [string]$Binary)
-    $commands = switch ($Agent) {
-        'claude' {
-            ,@('plugin','marketplace','add','anthropics/claude-plugins-official')
-            ,@('plugin','marketplace','add','obra/superpowers-marketplace')
-            foreach ($plugin in 'superpowers@superpowers-marketplace','frontend-design@claude-plugins-official','code-review@claude-plugins-official','code-simplifier@claude-plugins-official') {
-                ,@('plugin','install',$plugin)
+    $repositories = @{ 'claude-plugins-official' = 'anthropics/claude-plugins-official'
+                       'superpowers-marketplace' = 'obra/superpowers-marketplace' }
+    $added = @{}
+    $commands = foreach ($plugin in @(Invoke-Native plugins $Agent | Where-Object { $_ })) {
+        if ($Agent -eq 'claude') {
+            $repository = $repositories[$plugin.Split('@')[1]]
+            if (-not $repository) { throw "Unknown Claude plugin marketplace for $plugin" }
+            if (-not $added[$repository]) {
+                ,@('plugin','marketplace','add',$repository)
+                $added[$repository] = $true
             }
+            ,@('plugin','install',$plugin)
+        } else {
+            if ($Agent -eq 'codex') { ,@('plugin','marketplace','add','obra/superpowers') }
+            ,@('plugin','add',$plugin)
         }
-        'codex' {
-            ,@('plugin','marketplace','add','obra/superpowers')
-            ,@('plugin','add','superpowers@superpowers-dev')
-        }
-        'opencode' { ,@('plugin','add','superpowers@git+https://github.com/obra/superpowers.git') }
     }
     foreach ($arguments in $commands) {
         & $Binary @arguments
@@ -25,12 +37,18 @@ function Install-Plugins {
 }
 
 function Install-Agent {
-    param([ValidateSet('claude','codex','opencode')][string]$Agent, [switch]$ConfigOnly)
+    param([ValidateSet('claude','codex','opencode')][string]$Agent, [switch]$ConfigOnly,
+          [string[]]$Variant = @(), [string[]]$Layer = @())
     if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js 22+ is required.' }
     $nodeVersion = & node --version
     if ($LASTEXITCODE -ne 0 -or [int](($nodeVersion -replace '^v','').Split('.')[0]) -lt 22) { throw 'Node.js 22+ is required.' }
+    $selection = @()
+    foreach ($name in $Variant) { if ($name) { $selection += @('--variant', $name) } }
+    foreach ($name in $Layer) { if ($name) { $selection += @('--layer', $name) } }
+    if ($selection) { Invoke-Native select $Agent @selection }
     $binPath = ''
     if (-not $ConfigOnly) {
+        Invoke-Native software $Agent
         if ($Agent -eq 'claude') {
             $tempFile = [System.IO.Path]::GetTempFileName() + '.ps1'
             try {
@@ -47,7 +65,7 @@ function Install-Agent {
             $binary = Join-Path $binPath 'claude.exe'
         } else {
             if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'npm is required.' }
-            $package = if ($Agent -eq 'codex') { '@openai/codex@latest' } else { '@opencode/cli@latest' }
+            $package = if ($Agent -eq 'codex') { "@openai/codex@$($Versions.CODEX_VERSION)" } else { "@opencode/cli@$($Versions.OPENCODE_VERSION)" }
             & npm.cmd install --global $package
             if ($LASTEXITCODE -ne 0) { throw "npm installation failed: $LASTEXITCODE" }
             $binPath = (& npm.cmd prefix --global | Out-String).Trim()
