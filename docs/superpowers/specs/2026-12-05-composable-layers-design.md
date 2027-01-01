@@ -2,6 +2,10 @@
 
 ## Resume here · 2026-12-08
 
+The [catalog](../../../lib/agentenv/catalog.json) has since changed the layer layout described
+below: Superpowers is in `base`, code review is part of `developer`, and scraping is part of
+`browsing`. [Current layers](../../variants.md).
+
 Agentenv can resolve first-party recipes, prepare local v3 workload kits for agentlaunch, build labeled Docker images, and check the selected inventory inside the guest. The launch-host contract is `variant build --target sbx ... --json` followed by `AGENTLAUNCH_KIT=<artifact.reference>`. The Docker and sandbox image installers apply the developer split. Native installs still use the existing defaults. The next acceptance check is a real TUI launch, a live inventory comparison, and reopening the same workspace on an sbx-capable host. [Resolver contract](../../variant-resolver.md) · [Agentlaunch handoff](../../agentlaunch-variants.md) · [Implementation to-do list](../../../ROADMAP.md)
 
 The working direction is a first-party catalog in this repo, with an external catalog exercised by a downstream test. Agentenv owns portable recipes for Docker, Docker Sandboxes, and native hosts. The proposal gives fresh installs the base environment. Whether recognized existing installs should retain their developer features on upgrade is still open. The root `AGENTS.md` now directs maintainers to identify the consuming layers and ask when ownership is ambiguous. [Migration inventory and pilot checks](../../layer-pilots.md)
