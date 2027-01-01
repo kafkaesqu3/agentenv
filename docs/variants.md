@@ -62,6 +62,9 @@ Covers browsing and scraping, for all harnesses.
 | Skills | `scraping`, `mcpjungle` |
 | MCP groups | `browsing`, `firecrawl` |
 
+Chromium's sandbox works in a Docker Sandbox. A plain `docker run` with default security settings
+blocks the namespaces it needs, and Chromium exits at startup unless given `--no-sandbox`.
+
 ### `docker`
 
 For all harnesses. No variant includes it; add it with `--layer docker`.

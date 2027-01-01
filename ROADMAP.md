@@ -15,5 +15,8 @@
 - [x] Add native variant selection to the Bash and PowerShell installers and updaters. Existing installs keep the developer features. [Native installs](docs/variants.md#native-installs)
 - [x] Add `agentenv variant save` for named recipes.
 - [ ] Run the PowerShell installer with a variant on a real Windows host.
-- [ ] Build and exercise browsing + developer and browsing + research + developer on plain Docker, a Docker Sandbox, and a native Debian host. Verify selection reuse, refresh of a persistent volume, and a downstream recipe pinned to a released parent.
+- [ ] `tests/container-smoke.sh` fails for browsing images under plain `docker run`: Chromium's sandbox cannot start there. Decide between a seccomp profile and `--no-sandbox`.
+- [ ] `tools/install.sh` stops on stock Debian 13, which ships Node 20. Native installs there need Node 22+ first.
+- [x] Build browsing + developer and research-dev on plain Docker, research-dev on a Docker Sandbox, and research-dev natively in a Debian 13 container (2027-01-01).
+- [ ] Still unexercised: a real Debian host, and a downstream recipe pinned to a released parent.
 - [x] Add layer ownership and routing guidance to the repository instructions.
