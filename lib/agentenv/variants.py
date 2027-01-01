@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -214,6 +215,58 @@ def resolve(catalog, variants, extra_layers, harness, target):
     return plan
 
 
+def saved_path():
+    base = os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config'
+    return Path(base) / 'agentenv' / 'variants.json'
+
+
+def saved_variants():
+    path = saved_path()
+    if not path.is_file():
+        return {}
+    return obj(json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_keys), str(path))
+
+
+def with_saved(catalog):
+    """Add the user's saved recipes to a catalog. A saved name never shadows a shipped one."""
+    saved = saved_variants()
+    clash = sorted(saved.keys() & catalog['variants'].keys())
+    if clash:
+        raise ValueError(f'{saved_path()}: variant {clash[0]!r} is already in the catalog')
+    return {**catalog, 'variants': {**catalog['variants'], **saved}}
+
+
+def recipe_for(catalog, chosen, layers):
+    """One parent keeps following it; a blend of several is flattened to its layers."""
+    resolved = resolve(catalog, chosen, layers, 'codex', 'host')
+    if len(chosen) <= 1:
+        return {'extends': (chosen or ['base'])[0], 'add': sorted(set(layers))}
+    recipe = {'extends': 'base',
+              'add': sorted(layer['id'] for layer in resolved['layers'] if layer['id'] != 'base')}
+    configure = {}
+    for layer in resolved['layers']:
+        defaults = catalog['layers'][layer['id']].get('settings', {})
+        changed = {key: value for key, value in layer['settings'].items() if value != defaults[key]}
+        if changed:
+            configure[layer['id']] = changed
+    return {**recipe, 'configure': configure} if configure else recipe
+
+
+def save_variant(catalog, name, chosen, layers):
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', name):
+        raise ResolutionError('invalid_name', 'Use lowercase letters, digits and hyphens.')
+    if name in catalog['variants']:
+        raise ResolutionError('variant_exists',
+                              f'Variant {name!r} exists. Saved variants are in {saved_path()}.')
+    path = saved_path()
+    saved = {**saved_variants(), name: recipe_for(catalog, chosen, layers)}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(saved, indent=2) + '\n', encoding='utf-8')
+    temporary.replace(path)
+    return path
+
+
 def source_directory(explicit=None):
     if explicit is not None:
         source = explicit
@@ -239,7 +292,9 @@ def kit_source(explicit):
 
 def selected_plan(args):
     catalog = read_catalog(args.catalog)
-    plan = resolve(catalog, args.variant, args.layer, args.harness, args.target)
+    # Saved recipes only name layers, so kit sources still match on the shipped catalog.
+    selectable = with_saved(catalog) if args.catalog == CATALOG else catalog
+    plan = resolve(selectable, args.variant, args.layer, args.harness, args.target)
     building = args.action == 'build'
     if building and args.target == 'host':
         raise ResolutionError('unsupported_target', 'Build supports docker and sbx.')
@@ -309,8 +364,17 @@ def main():
     installed = commands.add_parser('installed', help='read the baked selection and inventory')
     installed.add_argument('--json', action='store_true')
     installed.add_argument('--verify', action='store_true', help='check the installed payloads and active config')
+    save = commands.add_parser('save', help='save a selection as a named variant')
+    save.add_argument('name')
+    save.add_argument('--variant', action='append', default=[], metavar='NAME')
+    save.add_argument('--layer', action='append', default=[], metavar='ID')
+    save.set_defaults(json=False)
     args = parser.parse_args()
     try:
+        if args.action == 'save':
+            catalog = with_saved(read_catalog(CATALOG))
+            print(save_variant(catalog, args.name, args.variant, args.layer))
+            return 0
         plan = installed_plan(args.verify) if args.action == 'installed' else selected_plan(args)
     except (ValueError, OSError) as error:
         detail = (error.detail if isinstance(error, ResolutionError) else

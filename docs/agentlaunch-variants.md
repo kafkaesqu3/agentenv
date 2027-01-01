@@ -1,5 +1,8 @@
 # Agentlaunch handoff · composable agentenv environments
 
+The TUI brief and CLI sketches below predate the current catalog: `scraping` is now part of
+`browsing`, and `code-review` is part of `developer`. See [variants and layers](variants.md).
+
 ## Running a selection with `--sbx`
 
 Run the TUI on a host where `agentenv variant build --help` succeeds. During development, prepend the variant-capable checkout's `tools/` directory to PATH before starting agentlaunch.
@@ -7,7 +10,7 @@ Run the TUI on a host where `agentenv variant build --help` succeeds. During dev
 The TUI can use the same command for one named variant, a combination of variants, or a list of layers. On every edit, run `agentenv variant resolve` with the harness, target, and repeated selectors. At launch, call `agentenv variant build` with the same arguments and check its exit status. For example, from the project to mount on the launcher host:
 
 ```sh
-kit=$(agentenv variant build --variant development --layer scraping \
+kit=$(agentenv variant build --variant development --layer browsing \
   --harness codex --target sbx --json | jq -er '.artifact.reference') &&
   AGENTLAUNCH_KIT="$kit" agentlaunch launch codex --sbx
 ```

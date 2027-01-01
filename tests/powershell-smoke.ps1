@@ -50,6 +50,20 @@ try {
         throw 'Claude MCP discovery skill missing'
     }
     if (@(Get-ChildItem -LiteralPath $env:CLAUDE_CONFIG_DIR -Filter 'settings.json.bak.*').Count -ne 0) { throw 'Repeated run changed config' }
+    & (Join-Path $repo 'install.ps1') -Claude -ConfigOnly -Variant base -Layer research
+    $settings = Get-Content (Join-Path $env:CLAUDE_CONFIG_DIR 'settings.json') -Raw | ConvertFrom-Json
+    if (@($settings.enabledPlugins.PSObject.Properties).Count -ne 1) { throw 'Base selection kept developer plugins' }
+    if (-not (Test-Path -LiteralPath (Join-Path $env:CLAUDE_CONFIG_DIR 'skills/research/SKILL.md'))) {
+        throw 'Selected layer skill missing'
+    }
+    . (Join-Path $repo 'lib/install.ps1')
+    $fetched = @()
+    function Test-Binary { $script:fetched += ($args -join ' '); $global:LASTEXITCODE = 0 }
+    Install-Plugins -Agent claude -Binary Test-Binary
+    if (($fetched -join ';') -ne 'plugin marketplace add obra/superpowers-marketplace;plugin install superpowers@superpowers-marketplace') {
+        throw "Unexpected plugin fetch: $($fetched -join ';')"
+    }
+    if ($Versions.CODEX_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Pinned Codex version not read' }
     Write-Output 'PowerShell parse and configuration smoke tests passed.'
 } finally {
     $PROFILE = $savedProfile

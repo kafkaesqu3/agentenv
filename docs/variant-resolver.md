@@ -37,6 +37,12 @@ A child overrides inherited settings through `configure.<layer>.<key>`. Combinin
   --variant uk-web --variant us-web --harness codex --target docker --json
 ```
 
+## Saved variants
+
+`agentenv variant save NAME` records a selection that `resolve`, `build` and the native
+installers accept as `--variant NAME`. It resolves to the same `environmentId` as the one-off
+selectors. The bundled `catalog.json` does not list saved variants. [Details](variants.md#saved-variants)
+
 ## Building and inspection
 
 ```sh
@@ -52,7 +58,7 @@ agentenv variant installed --verify --json
 | --- | --- | --- |
 | `sbx` | `reference` is a complete local v3 workload kit. Agentenv checks the source tree before reuse. | Pass the directory as the primary workload to `sbx create`, or set `AGENTLAUNCH_KIT` for the launch. The host sandbox builder builds the image on creation. |
 | `docker` | `reference` is a local tag and `imageId` is the inspected Docker image ID. A matching environment label and build label allow reuse. | Launch the returned `imageId` to use the exact image from this build. |
-| `host` | Native selection is preview-only. A build request exits 1 with `unsupported_target`. | Existing native installs keep their development configuration. |
+| `host` | There is no artifact to build. A build request exits 1 with `unsupported_target`. | The native installers apply a selection. [Native installs](variants.md#native-installs) |
 
 The build ID hashes the effective selection and packaged inputs, including the Dockerfile and its pinned parent. Changing an installer produces a new kit directory even when the logical environment ID stays the same. Upstream packages fetched at build time follow the installer versions, which include latest releases. `buildId` identifies the recipe inputs. Docker's `imageId` identifies the realized image.
 

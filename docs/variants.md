@@ -62,6 +62,9 @@ Covers browsing and scraping, for all harnesses.
 | Skills | `scraping`, `mcpjungle` |
 | MCP groups | `browsing`, `firecrawl` |
 
+Chromium's sandbox works in a Docker Sandbox. A plain `docker run` with default security settings
+blocks the namespaces it needs, and Chromium exits at startup unless given `--no-sandbox`.
+
 ### `docker`
 
 For all harnesses. No variant includes it; add it with `--layer docker`.
@@ -107,8 +110,42 @@ agentenv variant build --variant research-dev --harness codex --target docker --
 agentenv variant installed --verify
 ```
 
-A plain `docker build .` or the root sandbox kit gives you `base`. Native host installs do not
-use variants: `--target host` only previews a selection.
+A plain `docker build .` or the root sandbox kit gives you `base`.
+
+## Native installs
+
+The installers take the same selectors. The request is remembered per harness, so `update.sh`,
+`update.ps1` and `--config-only` keep it.
+
+```sh
+./install.sh --variant base
+./install.sh --claude --variant development --layer research
+```
+
+```powershell
+.\install.ps1 -Variant development -Layer research
+```
+
+- A native install with no recorded request uses `development`, whether it is new or predates
+  selections. `base` is opt-in.
+- The request is stored in `agentenv-selection.json` in each harness's config directory.
+- Deselected plugins are disabled and deselected layer skills are unlinked. Installed software
+  and plugin files stay on disk.
+- The `mcpjungle` discovery skill is installed for every native selection.
+- `browsing` installs Chromium on Debian only. Elsewhere, install `chromium` first. `docker`
+  is never installed natively; install Docker first. A config-only run installs no software.
+
+## Saved variants
+
+```sh
+agentenv variant save my-blend --variant development --layer research
+agentenv variant resolve --variant my-blend --harness codex --target sbx
+```
+
+Saved variants go to `$XDG_CONFIG_HOME/agentenv/variants.json` (`~/.config` by default) on that
+machine. A selection with one `--variant` keeps following it. Several are flattened to their
+current layers. `save` never replaces a name; edit the file to change or remove one.
+`--catalog` ignores saved variants.
 
 See [the resolver protocol](variant-resolver.md) for output fields, errors and artifacts.
 
