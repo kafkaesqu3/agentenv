@@ -223,7 +223,7 @@ class ImageProvisionTests(unittest.TestCase):
         plan = self.select('opencode', '--variant', 'web-research')
         self.provision('system')
         self.assertEqual(self.calls.read_text().splitlines(),
-                         ['apt-get update', 'apt-get install -y --no-install-recommends chromium chromium-sandbox'])
+                         ['apt-get update', 'apt-get install -y -o Dpkg::Options::=--force-confold --no-install-recommends chromium chromium-sandbox'])
         self.provision('user')
         record = json.loads(self.record.read_text())
         self.assertEqual(record['environmentId'], plan['environmentId'])
@@ -239,7 +239,7 @@ class ImageProvisionTests(unittest.TestCase):
                 self.provision('system')
                 self.assertEqual(self.calls.read_text().splitlines(), [
                     'apt-get update',
-                    'apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io '
+                    'apt-get install -y -o Dpkg::Options::=--force-confold --no-install-recommends docker-ce docker-ce-cli containerd.io '
                     'docker-buildx-plugin docker-compose-plugin',
                     'usermod -aG docker agent'])
                 self.provision('user')

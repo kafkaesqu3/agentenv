@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix `browsing` image builds failing on a `util-linux` config-file prompt.
 - Native installers accept `--variant`/`--layer` (`-Variant`/`-Layer`) and remember them per
   harness. Installs without a request keep the developer features; `base` is opt-in.
 - Add `agentenv variant save NAME` to record a selection as a named variant.

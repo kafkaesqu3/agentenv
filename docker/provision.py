@@ -57,7 +57,9 @@ def install_system(plan):
             raise ValueError(f'Unsupported image software: {software}')
         subprocess.run(['apt-get', 'update'], check=True)
         packages = [package for name in software for package in APT_PACKAGES[name]]
-        subprocess.run(['apt-get', 'install', '-y', '--no-install-recommends', *packages], check=True)
+        # A build has no terminal. An upgraded dependency must keep the template's config files.
+        subprocess.run(['apt-get', 'install', '-y', '-o', 'Dpkg::Options::=--force-confold',
+                        '--no-install-recommends', *packages], check=True)
     if 'docker' in software:
         subprocess.run(['usermod', '-aG', 'docker', 'agent'], check=True)
 
