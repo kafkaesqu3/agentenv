@@ -111,8 +111,8 @@ class SavedVariantTests(Home):
 
 class PinTests(unittest.TestCase):
     def test_installers_request_the_pinned_versions(self):
-        pins = dict(line.split('=') for line in (ROOT / 'lib/versions.sh').read_text().split()
-                    if '=' in line)
+        pins = dict(line.split('=') for line in (ROOT / 'lib/versions.sh').read_text().splitlines()
+                    if line[:1].isupper())
         self.assertEqual(set(pins), {'CODEX_VERSION', 'OPENCODE_VERSION'})
         for installer in ('lib/install.sh', 'lib/install.ps1'):
             self.assertNotRegex((ROOT / installer).read_text(), r'@(openai/codex|opencode/cli)@latest')
